@@ -1,7 +1,7 @@
-import Job from "../Components/ApplyJob";
-import NavBar from "../Components/Navbar";
-import Sidebar from "../Components/Sidebar";
-function Jobpage() {
+import Photo from "../../Components/Alumini/Photo";
+import NavBar from "../../Components/Shared/Navbar";
+import Sidebar from "../../Components/Alumini/Sidebar";
+function Photopage() {
   return (
     <div className="d-flex flex-column vh-100">
       {/* Top Navigation Bar */}
@@ -14,10 +14,10 @@ function Jobpage() {
 
         {/* Page Content - 3x3 Cards */}
         <div className="flex-grow-1 p-3">
-          <Job/>
+          <Photo/>
         </div>
       </div>
     </div>
   );
 }
-export default Jobpage;
+export default Photopage;

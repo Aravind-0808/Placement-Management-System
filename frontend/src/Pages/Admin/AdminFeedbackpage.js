@@ -1,8 +1,7 @@
-import AdminSidebar from "../Components/AdminSidebar";
-import NavBar from "../Components/Navbar";
-import Sidebar from "../Components/Sidebar";
-import UpdatesTable from "../Components/UpdatesTable";
-function AdminUpdatespage() {
+import NavBar from "../../Components/Shared/Navbar";
+import FeedbackTable from "../../Components/Admin/FeedbackTable";
+import AdminSidebar from "../../Components/Admin/AdminSidebar";
+function AdminFeedback() {
   return (
     <div className="d-flex flex-column vh-100">
       {/* Top Navigation Bar */}
@@ -15,10 +14,10 @@ function AdminUpdatespage() {
 
         {/* Page Content - 3x3 Cards */}
         <div className="flex-grow-1 p-3">
-          <UpdatesTable/>
+          <FeedbackTable/>
         </div>
       </div>
     </div>
   );
 }
-export default AdminUpdatespage;
+export default AdminFeedback;

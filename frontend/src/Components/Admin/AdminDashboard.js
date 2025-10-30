@@ -17,86 +17,63 @@ function Admin() {
   const navigate = useNavigate();
 
   // Sections for Placement Home
-const sections = [
+  const sections = [
+
     {
-        id: 1,
-        icon: <FaBriefcase size={40} />,
-        title: "Manage Jobs",
-        description: "Oversee job postings and manage job applications.",
-        buttonText: "Manage Jobs",
-        path: "/admin/job",
+      id: 2,
+      icon: <FaClipboardList size={40} />,
+      title: "Manage Batch",
+      description: "Manage the students batch.",
+      buttonText: "Manage Batch",
+      path: "/admin/application",
     },
     {
-        id: 2,
-        icon: <FaClipboardList size={40} />,
-        title: "Manage Applications",
-        description: "Review and process job applications from candidates.",
-        buttonText: "Manage Applications",
-        path: "/admin/application",
+      id: 3,
+      icon: <FaUserGraduate size={40} />,
+      title: "Students Management",
+      description: "Manage Students accounts.",
+      buttonText: "Manage Students",
+      path: "/admin/users",
     },
     {
-        id: 3,
-        icon: <FaChartLine size={40} />,
-        title: "User Management",
-        description: "Manage user accounts and their roles.",
-        buttonText: "Manage Users",
-        path: "/admin/users",
+      id: 7,
+      icon: <FaCommentDots size={40} />,
+      title: "Feedback",
+      description: "Review and respond to feedback from users.",
+      buttonText: "Manage Feedback",
+      path: "/admin/feedback",
     },
     {
-        id: 4,
-        icon: <FaBell size={40} />,
-        title: "Updates",
-        description: "Post and manage updates and notifications.",
-        buttonText: "Manage Updates",
-        path: "/admin/updates",
+      id: 4,
+      icon: <FaBell size={40} />,
+      title: "Updates",
+      description: "Post and manage updates and notifications.",
+      buttonText: "Manage Updates",
+      path: "/admin/updates",
     },
     {
-        id: 5,
-        icon: <FaUserGraduate size={40} />,
-        title: "Placed Students",
-        description: "View and manage the list of placed students.",
-        buttonText: "View Placed Students",
-        path: "/admin/students",
+      id: 1,
+      icon: <FaBriefcase size={40} />,
+      title: "Manage Jobs",
+      description: "Oversee job postings.",
+      buttonText: "Manage Jobs",
+      path: "/admin/job",
     },
     {
-        id: 6,
-        icon: <FaCamera size={40} />,
-        title: "Photo Gallery",
-        description: "Manage the photo gallery and upload new images.",
-        buttonText: "Manage Gallery",
-        path: "/admin/photo",
+      id: 6,
+      icon: <FaCamera size={40} />,
+      title: "Photo Gallery",
+      description: "Manage the photo gallery and upload new images.",
+      buttonText: "Manage Gallery",
+      path: "/admin/photo",
     },
-    {
-        id: 7,
-        icon: <FaCommentDots size={40} />,
-        title: "Feedback",
-        description: "Review and respond to feedback from users.",
-        buttonText: "Manage Feedback",
-        path: "/admin/feedback",
-    },
-    {
-        id: 8,
-        icon: <FaClipboardList size={40} />,
-        title: "Track Applications",
-        description: "Review and track job applications from candidates.",
-        buttonText: "Track Applications",
-        path: "/admin/tracker",
-    },
-    {
-        id: 9,
-        icon: <FaSignOutAlt size={40} />,
-        title: "Logout",
-        description: "Logout from the admin panel.",
-        buttonText: "Logout",
-        path: "/",
-    },
-  
-];
+
+  ];
 
   return (
     <div className="mt-4" style={{ marginLeft: "280px", maxWidth: "80%" }} id="main">
       <h2 className="text-center mb-4" style={{ color: "#4B0082", fontWeight: "bold" }}>
-        Placement Home
+        Admin Dashboard
       </h2>
       <div
         style={{

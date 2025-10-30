@@ -1,8 +1,7 @@
-import AdminSidebar from "../Components/AdminSidebar";
-import NavBar from "../Components/Navbar";
-import Sidebar from "../Components/Sidebar";
-import UserTable from "../Components/UserTable";
-function AdminUserpage() {
+import AdminSidebar from "../../Components/Admin/AdminSidebar";
+import JobTable from "../../Components/Admin/JobTable";
+import NavBar from "../../Components/Shared/Navbar";
+function AdminJobpage() {
   return (
     <div className="d-flex flex-column vh-100">
       {/* Top Navigation Bar */}
@@ -15,10 +14,10 @@ function AdminUserpage() {
 
         {/* Page Content - 3x3 Cards */}
         <div className="flex-grow-1 p-3">
-          <UserTable/>
+          <JobTable/>
         </div>
       </div>
     </div>
   );
 }
-export default AdminUserpage;
+export default AdminJobpage;

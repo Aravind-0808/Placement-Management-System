@@ -1,9 +1,7 @@
-import LiveUpdates from "../Components/LiveUpdates";
-import NavBar from "../Components/Navbar";
-import Sidebar from "../Components/Sidebar";
-
-
-function LiveUpdatesPage() {
+import Job from "../../Components/Alumini/ApplyJob";
+import NavBar from "../../Components/Shared/Navbar";
+import Sidebar from "../../Components/Alumini/Sidebar";
+function Jobpage() {
   return (
     <div className="d-flex flex-column vh-100">
       {/* Top Navigation Bar */}
@@ -16,11 +14,10 @@ function LiveUpdatesPage() {
 
         {/* Page Content - 3x3 Cards */}
         <div className="flex-grow-1 p-3">
-          <LiveUpdates />
+          <Job/>
         </div>
       </div>
     </div>
   );
 }
-
-export default LiveUpdatesPage;
+export default Jobpage;

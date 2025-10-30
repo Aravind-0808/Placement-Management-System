@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Table, Form, Container, Button } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
-import "../App.css";
+import "../../App.css";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 

@@ -1,6 +1,6 @@
-import Achievements from "../Components/Achive";
-import NavBar from "../Components/Navbar";
-import Sidebar from "../Components/Sidebar";
+import React from "react";
+import NavBar from "../../Components/Shared/Navbar";
+
 function showcase() {
   return (
     <div className="d-flex flex-column vh-100">
@@ -9,12 +9,12 @@ function showcase() {
 
       {/* Main Content Section */}
       <div className="d-flex flex-grow-1">
-        {/* Sidebar */}
-        <Sidebar />
-
-        {/* Page Content - 3x3 Cards */}
+        {/* Page Content */}
         <div className="flex-grow-1 p-3">
-          <Achievements/>
+          <div className="text-center">
+            <h1>Welcome to Placement Management System</h1>
+            <p>Your gateway to career opportunities</p>
+          </div>
         </div>
       </div>
     </div>

@@ -39,9 +39,13 @@ function Login() {
 
         const role = data.user.role;
         if (role === "admin") {
-          navigate("/admin"); // Redirect to admin dashboard
-        } else if (role === "user") {
-          navigate("/dashboard"); // Redirect to dashboard
+          navigate("/admin/dash"); // Redirect to admin dashboard
+        } else if (role === "superadmin") {
+          navigate("/superadmin/dash"); // Redirect to superadmin dashboard
+        } else if (role === "student") {
+          navigate("/student/dash"); // Redirect to student dashboard
+        } else if (role === "user" || role === "alumni") {
+          navigate("/alumini/dash"); // Redirect to alumni dashboard
         } else {
           setError(data.message || "Invalid email or password.");
         }

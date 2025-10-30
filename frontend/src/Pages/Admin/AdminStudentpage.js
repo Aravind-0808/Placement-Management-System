@@ -1,7 +1,6 @@
-import AdminSidebar from "../Components/AdminSidebar";
-import NavBar from "../Components/Navbar";
-import Sidebar from "../Components/Sidebar";
-import StudentTable from "../Components/StudentTable";
+import AdminSidebar from "../../Components/Admin/AdminSidebar";
+import NavBar from "../../Components/Shared/Navbar";
+import StudentTable from "../../Components/Admin/StudentTable";
 function AdminStudentpage() {
   return (
     <div className="d-flex flex-column vh-100">

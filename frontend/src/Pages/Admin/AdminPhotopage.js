@@ -1,8 +1,7 @@
-import NavBar from "../Components/Navbar";
-import Sidebar from "../Components/Sidebar";
-import ApplicationTracker from "../Components/ApplicationTracker";
-import AdminSidebar from "../Components/AdminSidebar";
-function AdminTrackpage() {
+import AdminSidebar from "../../Components/Admin/AdminSidebar";
+import ImageTable from "../../Components/Admin/ImageTable";
+import NavBar from "../../Components/Shared/Navbar";
+function AdminPhotopage() {
   return (
     <div className="d-flex flex-column vh-100">
       {/* Top Navigation Bar */}
@@ -15,10 +14,10 @@ function AdminTrackpage() {
 
         {/* Page Content - 3x3 Cards */}
         <div className="flex-grow-1 p-3">
-          <ApplicationTracker/>
+          <ImageTable/>
         </div>
       </div>
     </div>
   );
 }
-export default AdminTrackpage;
+export default AdminPhotopage;

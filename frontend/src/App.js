@@ -1,57 +1,65 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Quiz from "./Components/Quiz_1";
-import Home from "./Pages/Home";
-import Login from "./Pages/Login";
-import Register from "./Pages/Register"
-import Jobpage from "./Pages/ApplyJobpage";
-import ApplicationTrackerpage from "./Pages/ApplicationTrackerpage";
-import Photopage from "./Pages/Photopage";
-import LiveUpdatesPage from "./Pages/LiveUpdatespage";
-import PlacedStudentspage from "./Pages/PlacedStudentspage";
-import Feedbackpage from "./Pages/Feedbackpage";
-import AdminPhotopage from "./Pages/AdminPhotopage";
-import AdminJobpage from "./Pages/AdminJobpage";
-import AdminUpdatespage from "./Pages/AdminUpdatespage";
-import AdminStudentpage from "./Pages/AdminStudentpage";
-import AdminFeedbackpage from "./Pages/AdminFeedbackpage";
-import AdminUserpage from "./Pages/AdminUserpage";
-import Adminpage from "./Pages/Adminpage";
-import AdminApplicationpage from "./Pages/AdminApplicationpage";
-import AdminTrackpage from "./Pages/AdminTrackpage";
-import Testpage from "./Pages/Testpage";
-import Quiz1 from "./Components/Quiz_1";
-import Quiz2 from "./Components/Quiz_2";
-import Profilepage from "./Pages/Profilepage";
-import AdminRegister from "./Pages/AdminRegister";
+
+// Auth Pages
+import Login from "./Pages/Auth/Login";
+import Register from "./Pages/Auth/Register";
+import AdminRegister from "./Pages/Auth/AdminRegister";
+
+// Alumni Pages
+import AlumniDashboardPage from "./Pages/Alumini/Home";
+import AlumniJobpage from "./Pages/Alumini/ApplyJobpage";
+import AlumniPhotopage from "./Pages/Alumini/Photopage";
+import AlumniLiveUpdatesPage from "./Pages/Alumini/LiveUpdatespage";
+import AlumniFeedbackpage from "./Pages/Alumini/Feedbackpage";
+import AlumniProfilepage from "./Pages/Alumini/Profilepage";
+
+// Admin Pages
+import AdminDashboardPage from "./Pages/Admin/Adminpage";
+import AdminPhotopage from "./Pages/Admin/AdminPhotopage";
+import AdminJobpage from "./Pages/Admin/AdminJobpage";
+import AdminUpdatespage from "./Pages/Admin/AdminUpdatespage";
+import AdminStudentpage from "./Pages/Admin/AdminStudentpage";
+import AdminFeedbackpage from "./Pages/Admin/AdminFeedbackpage";
+import AdminApplicationpage from "./Pages/Admin/AdminApplicationpage";
+
+// Student Pages
+import StudentDashboardPage from "./Pages/Students/StudentDashboardPage";
+
+// SuperAdmin Pages
+import SuperAdminDashboardPage from "./Pages/SuperAdmin/SuperAdminDashboardPage";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-      <Route path="/" element={<Login/>} />
-        <Route path="/dashboard" element={<Home/>} />
-        <Route path="/mock-test" element={<Testpage/>} />
-        <Route path="/test-1" element={<Quiz1/>} />
-        <Route path="/test-2" element={<Quiz2/>} />
-        <Route path="/Register" element={<Register/>} />
-        <Route path="/apply-job" element={<Jobpage/>} />
-        <Route path="/track-application" element={<ApplicationTrackerpage/>} />
-        <Route path="/photo-gallery" element={<Photopage/>} />
-        <Route path="/live-updates" element={<LiveUpdatesPage/>} />
-        <Route path="/placed-students" element={<PlacedStudentspage/>} />
-        <Route path="/feedback" element={<Feedbackpage/>} />
-        <Route path="/update-profile" element={<Profilepage/>} />
-
-        <Route path="/admin" element={<Adminpage/>} />
+        {/* Auth Routes */}
+        <Route path="/" element={<Login/>} />
+        <Route path="/login" element={<Login/>} />
+        <Route path="/register" element={<Register/>} />
         <Route path="/admin/register" element={<AdminRegister/>} />
+
+        {/* Alumni Routes */}
+        <Route path="/alumini/dash" element={<AlumniDashboardPage/>} />
+        <Route path="/alumini/apply-job" element={<AlumniJobpage/>} />
+        <Route path="/alumini/photo-gallery" element={<AlumniPhotopage/>} />
+        <Route path="/alumini/live-updates" element={<AlumniLiveUpdatesPage/>} />
+        <Route path="/alumini/feedback" element={<AlumniFeedbackpage/>} />
+        <Route path="/alumini/update-profile" element={<AlumniProfilepage/>} />
+
+        {/* Admin Routes */}
+        <Route path="/admin/dash" element={<AdminDashboardPage/>} />
         <Route path="/admin/job" element={<AdminJobpage/>} />
         <Route path="/admin/photo" element={<AdminPhotopage/>} />
         <Route path="/admin/updates" element={<AdminUpdatespage/>} />
-        <Route path="/admin/students" element={<AdminStudentpage/>} />
+        <Route path="/admin/users" element={<AdminStudentpage/>} />
         <Route path="/admin/feedback" element={<AdminFeedbackpage/>} />
-        <Route path="/admin/users" element={<AdminUserpage/>} />
         <Route path="/admin/application" element={<AdminApplicationpage/>} />
-        <Route path="/admin/tracker" element={<AdminTrackpage/>} />
+
+        {/* Student Routes */}
+        <Route path="/student/dash" element={<StudentDashboardPage/>} />
+
+        {/* SuperAdmin Routes */}
+        <Route path="/superadmin/dash" element={<SuperAdminDashboardPage/>} />
       </Routes>
     </BrowserRouter>
   );
