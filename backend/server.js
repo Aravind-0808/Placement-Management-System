@@ -29,6 +29,7 @@ mongoose
 
 // API Routes
 app.use("/api/users", require("./Controller/UserController"));
+app.use("/api/roles", require("./Controller/RoleController"));
 app.use("/api/jobs", require("./Controller/jobController"));
 app.use("/api/list", require("./Controller/ListController"));
 app.use("/api/feedback", require("./Controller/FeedbackController"));

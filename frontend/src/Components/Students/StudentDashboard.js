@@ -26,14 +26,6 @@ function StudentDashboard() {
       path: "/student/apply-job",
     },
     {
-      id: 2,
-      icon: <FaChartLine size={40} />,
-      title: "Mock Tests",
-      description: "Practice with mock tests to improve your skills.",
-      buttonText: "Take Test",
-      path: "/student/mock-test",
-    },
-    {
       id: 3,
       icon: <FaBell size={40} />,
       title: "Live Updates",

@@ -48,7 +48,7 @@ function Register() {
     formDataToSend.append("department", formData.department);
     formDataToSend.append("password", formData.password);
     formDataToSend.append("resume", formData.resume);
-    formDataToSend.append("role", "user"); 
+    formDataToSend.append("role", "alumni"); // Alumni registration 
 
     try {
       const response = await fetch("http://127.0.0.1:5000/api/users", {

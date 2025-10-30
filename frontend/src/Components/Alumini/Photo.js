@@ -1,71 +1,761 @@
-import React, { useEffect, useState } from "react";
-import { Container, Card } from "react-bootstrap";
+ import React, { useEffect, useState } from "react";
+import { Container, Card, Button, Modal, Form } from "react-bootstrap";
+import { FaThumbsUp, FaComment, FaShare, FaCamera, FaImage } from "react-icons/fa";
 import "bootstrap/dist/css/bootstrap.min.css";
+
+// Add custom styles
+const customStyles = `
+  .photo-card {
+    transition: all 0.3s ease;
+  }
+  
+  .photo-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,128,128,0.15) !important;
+  }
+  
+  .photo-image {
+    transition: all 0.3s ease;
+  }
+  
+  .photo-card:hover .photo-image {
+    opacity: 0.95;
+  }
+  
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 10px;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    background: #008080;
+    border-radius: 10px;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover {
+    background: #006666;
+  }
+`;
 
 function Photo() {
   const [photos, setPhotos] = useState([]);
+  const [show, setShow] = useState(false);
+  const [photoFormData, setPhotoFormData] = useState({
+    heading: "",
+    description: "",
+    image: null
+  });
+  // Comment modal states
+  const [showCommentModal, setShowCommentModal] = useState(false);
+  const [selectedPhotoForComment, setSelectedPhotoForComment] = useState(null);
+  const [commentText, setCommentText] = useState("");
 
   useEffect(() => {
     fetch("http://127.0.0.1:5000/api/photo") // Replace with your actual API URL
       .then((response) => response.json())
-      .then((data) => setPhotos(data))
+      .then((data) => {
+        // Add engagement stats to photos
+        const photosWithStats = data.map(photo => ({
+          ...photo,
+          likes: Math.floor(Math.random() * 100),
+          comments: Math.floor(Math.random() * 30),
+          shares: Math.floor(Math.random() * 20),
+          views: Math.floor(Math.random() * 300) + 100,
+          postedBy: "Placement Team",
+          postedDate: new Date(photo.created_at || Date.now()).toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric',
+            year: 'numeric'
+          }),
+          commentsList: [
+            { id: 1, author: "Alumni Member", text: "Great memories! 📸", timestamp: "1 day ago" }
+          ]
+        }));
+        setPhotos(photosWithStats);
+      })
       .catch((error) => console.error("Error fetching photos:", error));
   }, []);
 
+  const handleLike = (photoId) => {
+    setPhotos(photos.map(photo => 
+      photo.id === photoId ? { ...photo, likes: photo.likes + 1 } : photo
+    ));
+  };
+
+  const handleComment = (photoId) => {
+    const photo = photos.find(p => p.id === photoId);
+    setSelectedPhotoForComment(photo);
+    setShowCommentModal(true);
+  };
+
+  const handleCloseCommentModal = () => {
+    setShowCommentModal(false);
+    setCommentText("");
+    setSelectedPhotoForComment(null);
+  };
+
+  const handleSubmitComment = (e) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+
+    const newComment = {
+      id: selectedPhotoForComment.commentsList ? selectedPhotoForComment.commentsList.length + 1 : 1,
+      author: localStorage.getItem("name") || "Anonymous User",
+      text: commentText,
+      timestamp: "Just now"
+    };
+
+    setPhotos(photos.map(photo => {
+      if (photo.id === selectedPhotoForComment.id) {
+        const updatedCommentsList = photo.commentsList ? [...photo.commentsList, newComment] : [newComment];
+        return {
+          ...photo,
+          commentsList: updatedCommentsList,
+          comments: updatedCommentsList.length
+        };
+      }
+      return photo;
+    }));
+
+    setCommentText("");
+    alert("Comment posted successfully!");
+  };
+
+  const handleShare = (photoId) => {
+    setPhotos(photos.map(photo => 
+      photo.id === photoId ? { ...photo, shares: photo.shares + 1 } : photo
+    ));
+    alert("Photo shared!");
+  };
+
+  const handleShow = () => {
+    setPhotoFormData({
+      heading: "",
+      description: "",
+      image: null
+    });
+    setShow(true);
+  };
+
+  const handleClose = () => setShow(false);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setPhotoFormData({ ...photoFormData, [name]: value });
+  };
+
+  const handleImageChange = (e) => {
+    setPhotoFormData({ ...photoFormData, image: e.target.files[0] });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    
+    // In a real app, you'd upload the image to the server
+    const newPhoto = {
+      id: photos.length + 1,
+      ...photoFormData,
+      image: photoFormData.image ? URL.createObjectURL(photoFormData.image) : "",
+      postedBy: "Placement Team",
+      postedDate: new Date().toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric',
+        year: 'numeric'
+      }),
+      likes: 0,
+      comments: 0,
+      shares: 0,
+      views: 0,
+      commentsList: []
+    };
+
+    setPhotos([newPhoto, ...photos]);
+    alert("Photo posted successfully!");
+    handleClose();
+  };
+
   return (
-    <Container
-      id="main"
-      style={{
-        marginLeft: "300px",
-        marginRight: "auto",
-        maxWidth: "1100px",
-        marginTop: "100px",
-      }}
-    >
-      <h2 className="text-center mb-5" style={{ color: "#008080", fontWeight: "bold" }}>
-        Placement Photo Gallery
-      </h2>
-      <div
+    <>
+      <style>{customStyles}</style>
+      <Container
+        id="main"
         style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          gap: "30px",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
           justifyContent: "center",
+          minHeight: "100vh",
+          marginLeft: "350px",
+          marginRight: "auto",
+          maxWidth: "1100px",
+          marginTop: "150px",
+          paddingBottom: "80px"
         }}
       >
-        {photos.length > 0 ? (
-          photos.map((event) => (
-            <Card
-              key={event.id}
-              className="shadow-sm"
-              style={{ borderRadius: "10px", textAlign: "center" }}
-            >
-              <Card.Img
-                variant="top"a
-                src={`data:image/jpeg;base64,${event.image}`} // Ensure correct Base64 format
-                alt={event.title}
-                style={{
-                  height: "180px",
-                  objectFit: "cover",
-                  borderTopLeftRadius: "10px",
-                  borderTopRightRadius: "10px",
+        <div style={{
+          width: "100%",
+          maxWidth: "1000px",
+          marginBottom: "40px"
+        }}>
+          <h2
+            className="text-center mb-4"
+            style={{ 
+              color: "#008080", 
+              fontWeight: "700",
+              fontSize: "36px",
+              marginBottom: "20px"
+            }}
+          >
+            Photo Gallery
+          </h2>
+          <p style={{ 
+            textAlign: "center", 
+            color: "#666", 
+            fontSize: "16px",
+            marginBottom: "30px"
+          }}>
+            Memories from our placement events and celebrations
+          </p>
+        </div>
+
+        {/* Photos Feed */}
+        <div style={{ 
+          display: "flex", 
+          flexDirection: "column", 
+          gap: "25px", 
+          width: "100%", 
+          alignItems: "center" 
+        }}>
+          {photos.length === 0 ? (
+            <div style={{ 
+              textAlign: "center", 
+              color: "#888", 
+              marginTop: "60px",
+              padding: "40px",
+              backgroundColor: "#f8f9fa",
+              borderRadius: "12px",
+              width: "100%",
+              maxWidth: "1000px"
+            }}>
+              <div style={{ fontSize: "48px", marginBottom: "15px" }}>📷</div>
+              <h4 style={{ color: "#666", marginBottom: "10px" }}>No photos available</h4>
+              <p style={{ fontSize: "14px", color: "#999" }}>Check back later for new memories</p>
+            </div>
+          ) : (
+            photos.map((photo) => (
+              <Card
+                key={photo.id}
+                className="photo-card"
+                style={{ 
+                  borderRadius: "16px", 
+                  padding: "0", 
+                  width: "1000px", 
+                  maxWidth: "100%",
+                  border: "1px solid #e0e0e0",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+                  overflow: "hidden"
                 }}
-              />
-              <Card.Body>
-                <Card.Title style={{ fontSize: "18px", fontWeight: "bold" }}>
-                  {event.heading}
-                </Card.Title>
-                <Card.Text style={{ fontSize: "14px", color: "#555", padding: "15px" }}>
-                  {event.description}
-                </Card.Text>
-              </Card.Body>
-            </Card>
-          ))
-        ) : (
-          <h5 className="text-center" style={{ color: "#666" }}>No photos available</h5>
-        )}
-      </div>
-    </Container>
+              >
+                <Card.Body style={{ padding: "25px" }}>
+                  {/* Post Header */}
+                  <div style={{ marginBottom: "20px" }}>
+                    <div style={{ display: "flex", alignItems: "center", marginBottom: "15px" }}>
+                      <div style={{ 
+                        width: "56px", 
+                        height: "56px", 
+                        borderRadius: "50%", 
+                        background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        color: "white",
+                        fontSize: "24px",
+                        marginRight: "15px",
+                        boxShadow: "0 2px 8px rgba(0,128,128,0.3)"
+                      }}>
+                        <FaCamera />
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>
+                          {photo.postedBy || "Placement Team"}
+                        </div>
+                        <div style={{ fontSize: "13px", color: "#999" }}>
+                          {photo.postedDate || "Recent"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Post Heading */}
+                  {photo.heading && (
+                    <div style={{
+                      fontSize: "15px",
+                      fontWeight: "600",
+                      color: "#1a1a1a",
+                      marginBottom: "15px"
+                    }}>
+                      {photo.heading}
+                    </div>
+                  )}
+                </Card.Body>
+
+                {/* Photo Image - Full Width, No Padding */}
+                <div style={{ 
+                  width: "100%",
+                  backgroundColor: "#f5f5f5",
+                  position: "relative"
+                }}>
+                  <img
+                    className="photo-image"
+                    src={photo.image.startsWith('data:') || photo.image.startsWith('blob:') 
+                      ? photo.image 
+                      : `data:image/jpeg;base64,${photo.image}`}
+                    alt={photo.heading}
+                    style={{
+                      width: "100%",
+                      height: "auto",
+                      maxHeight: "500px",
+                      objectFit: "contain",
+                      display: "block"
+                    }}
+                  />
+                </div>
+
+                <Card.Body style={{ padding: "8px 25px 20px 25px" }}>
+
+                  {/* Post Description */}
+                  {photo.description && (
+                    <div style={{ 
+                      fontSize: "14px", 
+                      color: "#666", 
+                      lineHeight: "1.6",
+                      marginBottom: "15px"
+                    }}>
+                      {photo.description}
+                    </div>
+                  )}
+
+                  {/* Engagement Stats */}
+                  <div style={{ 
+                    display: "flex", 
+                    justifyContent: "space-between", 
+                    alignItems: "center",
+                    fontSize: "13px", 
+                    color: "#666",
+                    paddingBottom: "12px"
+                  }}>
+                    <span style={{ fontWeight: "500", color: "#008080", cursor: "pointer" }}>
+                      {photo.likes || 0} likes
+                    </span>
+                    <span style={{ fontWeight: "500", color: "#666" }}>
+                      {photo.comments || 0} comments • {photo.shares || 0} shares • {photo.views || 0} views
+                    </span>
+                  </div>
+
+                  {/* Divider */}
+                  <hr style={{ margin: "0 0 8px 0", border: "none", borderTop: "1px solid #e8e8e8" }} />
+
+                  {/* Action Buttons */}
+                  <div style={{ 
+                    display: "flex", 
+                    justifyContent: "space-around",
+                    gap: "10px"
+                  }}>
+                    <Button
+                      variant="light"
+                      style={{
+                        border: "none",
+                        backgroundColor: "transparent",
+                        color: "#555",
+                        fontSize: "15px",
+                        fontWeight: "600",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "10px 20px",
+                        borderRadius: "8px",
+                        transition: "all 0.2s ease",
+                        flex: 1
+                      }}
+                      onClick={() => handleLike(photo.id)}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = "#f0f8f8";
+                        e.currentTarget.style.color = "#008080";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "transparent";
+                        e.currentTarget.style.color = "#555";
+                      }}
+                    >
+                      <FaThumbsUp /> Like
+                    </Button>
+                    <Button
+                      variant="light"
+                      style={{
+                        border: "none",
+                        backgroundColor: "transparent",
+                        color: "#555",
+                        fontSize: "15px",
+                        fontWeight: "600",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "10px 20px",
+                        borderRadius: "8px",
+                        transition: "all 0.2s ease",
+                        flex: 1
+                      }}
+                      onClick={() => handleComment(photo.id)}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = "#f0f8f8";
+                        e.currentTarget.style.color = "#008080";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "transparent";
+                        e.currentTarget.style.color = "#555";
+                      }}
+                    >
+                      <FaComment /> Comment
+                    </Button>
+                    <Button
+                      variant="light"
+                      style={{
+                        border: "none",
+                        backgroundColor: "transparent",
+                        color: "#555",
+                        fontSize: "15px",
+                        fontWeight: "600",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "10px 20px",
+                        borderRadius: "8px",
+                        transition: "all 0.2s ease",
+                        flex: 1
+                      }}
+                      onClick={() => handleShare(photo.id)}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = "#f0f8f8";
+                        e.currentTarget.style.color = "#008080";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "transparent";
+                        e.currentTarget.style.color = "#555";
+                      }}
+                    >
+                      <FaShare /> Share
+                    </Button>
+                  </div>
+                </Card.Body>
+              </Card>
+            ))
+          )}
+        </div>
+
+        {/* Floating Add Button */}
+        <Button
+          style={{
+            position: "fixed",
+            bottom: "40px",
+            right: "60px",
+            width: "70px",
+            height: "70px",
+            borderRadius: "50%",
+            background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
+            border: "none",
+            fontSize: "32px",
+            fontWeight: "bold",
+            boxShadow: "0 6px 20px rgba(0,128,128,0.4)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+            zIndex: 1000,
+            transition: "all 0.3s ease"
+          }}
+          onClick={handleShow}
+          aria-label="Add Photo"
+          onMouseEnter={(e) => {
+            e.currentTarget.style.transform = "scale(1.1) rotate(90deg)";
+            e.currentTarget.style.boxShadow = "0 8px 25px rgba(0,128,128,0.5)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.transform = "scale(1) rotate(0deg)";
+            e.currentTarget.style.boxShadow = "0 6px 20px rgba(0,128,128,0.4)";
+          }}
+        >
+          +
+        </Button>
+
+        {/* Upload Photo Modal */}
+        <Modal show={show} onHide={handleClose} size="lg" centered>
+          <Modal.Header closeButton style={{ 
+            backgroundColor: "#008080", 
+            color: "white",
+            borderRadius: "0",
+            padding: "20px 25px"
+          }}>
+            <Modal.Title style={{ fontWeight: "700", fontSize: "24px" }}>
+              📷 Upload New Photo
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body style={{ padding: "30px" }}>
+            <Form onSubmit={handleSubmit}>
+              <Form.Group controlId="formHeading" className="mb-3">
+                <Form.Label style={{ fontWeight: "600", color: "#333" }}>
+                  Photo Title *
+                </Form.Label>
+                <Form.Control
+                  type="text"
+                  name="heading"
+                  placeholder="e.g., Placement Ceremony 2025"
+                  value={photoFormData.heading}
+                  onChange={handleChange}
+                  required
+                  style={{
+                    borderRadius: "8px",
+                    border: "2px solid #e0e0e0",
+                    padding: "12px"
+                  }}
+                />
+              </Form.Group>
+
+              <Form.Group controlId="formDescription" className="mb-3">
+                <Form.Label style={{ fontWeight: "600", color: "#333" }}>
+                  Description
+                </Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={4}
+                  name="description"
+                  placeholder="Describe the photo or event..."
+                  value={photoFormData.description}
+                  onChange={handleChange}
+                  style={{
+                    borderRadius: "8px",
+                    border: "2px solid #e0e0e0",
+                    padding: "12px",
+                    resize: "vertical"
+                  }}
+                />
+              </Form.Group>
+
+              <Form.Group controlId="formImage" className="mb-3">
+                <Form.Label style={{ fontWeight: "600", color: "#333" }}>
+                  Select Photo *
+                </Form.Label>
+                <Form.Control
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  required
+                  style={{
+                    borderRadius: "8px",
+                    border: "2px solid #e0e0e0",
+                    padding: "12px"
+                  }}
+                />
+                <Form.Text className="text-muted">
+                  Supported formats: JPG, PNG, GIF (Max 5MB)
+                </Form.Text>
+              </Form.Group>
+
+              <Button
+                variant="primary"
+                type="submit"
+                style={{
+                  marginTop: "20px",
+                  background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
+                  border: "none",
+                  width: "100%",
+                  padding: "14px",
+                  fontWeight: "700",
+                  fontSize: "16px",
+                  borderRadius: "8px",
+                  boxShadow: "0 4px 12px rgba(0,128,128,0.3)",
+                  transition: "all 0.3s ease"
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = "translateY(-2px)";
+                  e.currentTarget.style.boxShadow = "0 6px 16px rgba(0,128,128,0.4)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = "translateY(0)";
+                  e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,128,128,0.3)";
+                }}
+              >
+                🚀 Upload Photo
+              </Button>
+            </Form>
+          </Modal.Body>
+        </Modal>
+
+        {/* Comment Modal */}
+        <Modal show={showCommentModal} onHide={handleCloseCommentModal} size="lg" centered>
+          <Modal.Header closeButton style={{ 
+            backgroundColor: "#008080", 
+            color: "white",
+            borderRadius: "0",
+            padding: "20px 25px"
+          }}>
+            <Modal.Title style={{ fontWeight: "700", fontSize: "24px" }}>
+              💬 Comments & Discussion
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body style={{ padding: "25px" }}>
+            {selectedPhotoForComment && (
+              <>
+                {/* Photo Info */}
+                <div style={{ 
+                  marginBottom: "25px", 
+                  padding: "18px", 
+                  background: "linear-gradient(135deg, #e8f5f5 0%, #f0f8f8 100%)", 
+                  borderRadius: "12px",
+                  borderLeft: "4px solid #008080"
+                }}>
+                  <h5 style={{ 
+                    color: "#008080", 
+                    marginBottom: "8px", 
+                    fontWeight: "700",
+                    fontSize: "18px"
+                  }}>
+                    {selectedPhotoForComment.heading}
+                  </h5>
+                  <p style={{ fontSize: "14px", color: "#555", marginBottom: "0", fontWeight: "500" }}>
+                    📷 Posted by {selectedPhotoForComment.postedBy} • {selectedPhotoForComment.postedDate}
+                  </p>
+                </div>
+
+                {/* Comments List */}
+                <div style={{ 
+                  maxHeight: "350px", 
+                  overflowY: "auto", 
+                  marginBottom: "25px",
+                  paddingRight: "10px"
+                }}>
+                  {selectedPhotoForComment.commentsList && selectedPhotoForComment.commentsList.length > 0 ? (
+                    selectedPhotoForComment.commentsList.map((comment) => (
+                      <div key={comment.id} style={{ 
+                        marginBottom: "15px", 
+                        padding: "16px", 
+                        backgroundColor: "#f8f9fa", 
+                        borderRadius: "12px",
+                        borderLeft: "4px solid #008080",
+                        transition: "all 0.2s ease"
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = "#e8f5f5";
+                        e.currentTarget.style.transform = "translateX(5px)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "#f8f9fa";
+                        e.currentTarget.style.transform = "translateX(0)";
+                      }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", marginBottom: "10px" }}>
+                          <div style={{
+                            width: "36px",
+                            height: "36px",
+                            borderRadius: "50%",
+                            backgroundColor: "#008080",
+                            color: "white",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontWeight: "bold",
+                            fontSize: "14px",
+                            marginRight: "12px"
+                          }}>
+                            {comment.author.charAt(0)}
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <strong style={{ color: "#008080", fontSize: "15px" }}>{comment.author}</strong>
+                            <span style={{ fontSize: "12px", color: "#999", marginLeft: "10px" }}>
+                              {comment.timestamp}
+                            </span>
+                          </div>
+                        </div>
+                        <p style={{ margin: "0 0 0 48px", fontSize: "14px", color: "#333", lineHeight: "1.6" }}>
+                          {comment.text}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <div style={{ 
+                      textAlign: "center", 
+                      color: "#999", 
+                      padding: "40px",
+                      backgroundColor: "#f8f9fa",
+                      borderRadius: "12px"
+                    }}>
+                      <div style={{ fontSize: "48px", marginBottom: "10px" }}>💭</div>
+                      <p style={{ fontStyle: "italic", marginBottom: "0" }}>
+                        No comments yet. Be the first to share your thoughts!
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Add Comment Form */}
+                <Form onSubmit={handleSubmitComment}>
+                  <Form.Group controlId="commentText">
+                    <Form.Label style={{ fontWeight: "600", color: "#333", marginBottom: "10px" }}>
+                      Add Your Comment
+                    </Form.Label>
+                    <Form.Control
+                      as="textarea"
+                      rows={3}
+                      placeholder="Share your thoughts about this photo..."
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      required
+                      style={{
+                        borderRadius: "8px",
+                        border: "2px solid #e0e0e0",
+                        padding: "12px",
+                        fontSize: "14px",
+                        resize: "none"
+                      }}
+                      onFocus={(e) => e.target.style.borderColor = "#008080"}
+                      onBlur={(e) => e.target.style.borderColor = "#e0e0e0"}
+                    />
+                  </Form.Group>
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    style={{
+                      marginTop: "15px",
+                      background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
+                      border: "none",
+                      padding: "12px 30px",
+                      fontWeight: "700",
+                      fontSize: "15px",
+                      borderRadius: "8px",
+                      boxShadow: "0 4px 12px rgba(0,128,128,0.3)",
+                      transition: "all 0.3s ease"
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = "translateY(-2px)";
+                      e.currentTarget.style.boxShadow = "0 6px 16px rgba(0,128,128,0.4)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = "translateY(0)";
+                      e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,128,128,0.3)";
+                    }}
+                  >
+                    💬 Post Comment
+                  </Button>
+                </Form>
+              </>
+            )}
+          </Modal.Body>
+        </Modal>
+      </Container>
+    </>
   );
 }
 

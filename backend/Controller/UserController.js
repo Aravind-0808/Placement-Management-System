@@ -17,24 +17,34 @@ router.post("/", upload.single("resume"), async (req, res) => {
     const { name, email, password, role, department } = req.body;
     let resume = null;
 
-    // If the role is "admin", set resume to "admin"
-    if (role === "admin") {
-      resume = "admin";
-    } else {
-      resume = req.file ? req.file.buffer.toString("base64") : null; // Convert file to Base64 if not admin
+    // Validate role
+    const validRoles = ['alumni', 'admin', 'student', 'superadmin'];
+    if (role && !validRoles.includes(role)) {
+      return res.status(400).json({ 
+        message: `Invalid role. Must be one of: ${validRoles.join(', ')}` 
+      });
+    }
+
+    // Handle resume based on role
+    if (role === "admin" || role === "superadmin") {
+      // Admin and SuperAdmin don't need resume
+      resume = role;
+    } else if (role === "student" || role === "alumni") {
+      // Students and Alumni should upload resume
+      resume = req.file ? req.file.buffer.toString("base64") : null;
     }
 
     // Validate required fields
     if (!name || !email || !password || !role || !department) {
       return res
         .status(400)
-        .json({ message: "All fields except resume are required." });
+        .json({ message: "All fields (name, email, password, role, department) are required." });
     }
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
-      return res.status(400).json({ message: "User already exists" });
+      return res.status(400).json({ message: "User already exists with this email." });
     }
 
     // Ensure password is valid
@@ -55,7 +65,14 @@ router.post("/", upload.single("resume"), async (req, res) => {
       resume,
     });
 
-    res.status(201).json(newUser);
+    // Don't send password in response
+    const userResponse = newUser.toObject();
+    delete userResponse.password;
+
+    res.status(201).json({ 
+      message: `${role.charAt(0).toUpperCase() + role.slice(1)} registered successfully`,
+      user: userResponse 
+    });
   } catch (error) {
     console.error("User Registration Error:", error);
     res
@@ -66,11 +83,16 @@ router.post("/", upload.single("resume"), async (req, res) => {
 
 /**
  * @route POST /users/login
- * @desc User login
+ * @desc User login (supports all roles: alumni, admin, student, superadmin)
  */
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    // Validate input
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
 
     // Find user by email
     const user = await User.findOne({ email });
@@ -84,7 +106,23 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    res.json({ message: "Login successful", user });
+    // Create response without password
+    const userResponse = user.toObject();
+    delete userResponse.password;
+
+    // Role-specific welcome message
+    const roleMessages = {
+      alumni: "Welcome back, Alumni!",
+      admin: "Welcome, Admin!",
+      student: "Welcome, Student!",
+      superadmin: "Welcome, Super Admin!"
+    };
+
+    res.json({ 
+      message: roleMessages[user.role] || "Login successful",
+      user: userResponse,
+      redirectTo: `/${user.role}/dash`
+    });
   } catch (error) {
     console.error("Login Error:", error);
     res.status(500).json({ message: "Error logging in", error: error.message });
@@ -93,14 +131,62 @@ router.post("/login", async (req, res) => {
 
 /**
  * @route GET /users/
- * @desc Get all users
+ * @desc Get all users (optionally filter by role)
+ * @query role - Filter by role (alumni, admin, student, superadmin)
  */
 router.get("/", async (req, res) => {
   try {
-    const users = await User.find();
-    res.json(users);
+    const { role } = req.query;
+    
+    // Build filter
+    const filter = {};
+    if (role) {
+      const validRoles = ['alumni', 'admin', 'student', 'superadmin'];
+      if (!validRoles.includes(role)) {
+        return res.status(400).json({ 
+          message: `Invalid role. Must be one of: ${validRoles.join(', ')}` 
+        });
+      }
+      filter.role = role;
+    }
+
+    // Fetch users (exclude passwords)
+    const users = await User.find(filter).select('-password');
+    
+    res.json({
+      count: users.length,
+      role: role || 'all',
+      users
+    });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching users", error });
+    res.status(500).json({ message: "Error fetching users", error: error.message });
+  }
+});
+
+/**
+ * @route GET /users/role/:role
+ * @desc Get users by specific role
+ */
+router.get("/role/:role", async (req, res) => {
+  try {
+    const { role } = req.params;
+    const validRoles = ['alumni', 'admin', 'student', 'superadmin'];
+    
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({ 
+        message: `Invalid role. Must be one of: ${validRoles.join(', ')}` 
+      });
+    }
+
+    const users = await User.find({ role }).select('-password');
+    
+    res.json({
+      role,
+      count: users.length,
+      users
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching users by role", error: error.message });
   }
 });
 

@@ -1,3 +1,4 @@
+import Sidebar from "../../Components/Alumini/Sidebar";
 import NavBar from "../../Components/Shared/Navbar";
 import StudentDashboard from "../../Components/Students/StudentDashboard";
 
@@ -9,8 +10,13 @@ function StudentDashboardPage() {
 
       {/* Main Content Section */}
       <div className="d-flex flex-grow-1">
-        {/* Dashboard Content */}
-        <StudentDashboard />
+        {/* Sidebar */}
+        <Sidebar />
+
+        {/* Page Content - 3x3 Cards */}
+        <div className="flex-grow-1 p-3">
+          <StudentDashboard/>
+        </div>
       </div>
     </div>
   );
