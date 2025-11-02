@@ -1,21 +1,17 @@
 const express = require("express");
 const User = require("../Model/UserModel");
+const Profile = require("../Model/ProfileModel");
 const bcrypt = require("bcrypt");
-const multer = require("multer");
 
 const router = express.Router();
-
-// Configure Multer for file upload (storing in memory)
-const upload = multer({ storage: multer.memoryStorage() });
 
 /**
  * @route POST /users/
  * @desc Register a new user
  */
-router.post("/", upload.single("resume"), async (req, res) => {
+router.post("/", async (req, res) => {
   try {
-    const { name, email, password, role, department } = req.body;
-    let resume = null;
+    const { name, email, password, role, department, collegeId, rollNumber, age, dob, address, phone, degree, batch, workExperience } = req.body;
 
     // Validate role
     const validRoles = ['alumni', 'admin', 'student', 'superadmin'];
@@ -23,15 +19,6 @@ router.post("/", upload.single("resume"), async (req, res) => {
       return res.status(400).json({ 
         message: `Invalid role. Must be one of: ${validRoles.join(', ')}` 
       });
-    }
-
-    // Handle resume based on role
-    if (role === "admin" || role === "superadmin") {
-      // Admin and SuperAdmin don't need resume
-      resume = role;
-    } else if (role === "student" || role === "alumni") {
-      // Students and Alumni should upload resume
-      resume = req.file ? req.file.buffer.toString("base64") : null;
     }
 
     // Validate required fields
@@ -62,12 +49,32 @@ router.post("/", upload.single("resume"), async (req, res) => {
       password: hashedPassword,
       role,
       department,
-      resume,
+      collegeId
     });
+
+    // Create profile if student or alumni
+    let profile = null;
+    if (role === 'student' || role === 'alumni') {
+      profile = await Profile.create({
+        userId: newUser._id,
+        rollNumber,
+        age,
+        dob,
+        address,
+        phone,
+        college: department, // Store college name from department
+        degree,
+        batch,
+        workExperience
+      });
+    }
 
     // Don't send password in response
     const userResponse = newUser.toObject();
     delete userResponse.password;
+    if (profile) {
+      userResponse.profile = profile;
+    }
 
     res.status(201).json({ 
       message: `${role.charAt(0).toUpperCase() + role.slice(1)} registered successfully`,
@@ -150,8 +157,11 @@ router.get("/", async (req, res) => {
       filter.role = role;
     }
 
-    // Fetch users (exclude passwords)
-    const users = await User.find(filter).select('-password');
+    // Fetch users (exclude passwords) and populate profile and college
+    const users = await User.find(filter)
+      .select('-password')
+      .populate('profile')
+      .populate('collegeId');
     
     res.json({
       count: users.length,
@@ -178,7 +188,10 @@ router.get("/role/:role", async (req, res) => {
       });
     }
 
-    const users = await User.find({ role }).select('-password');
+    const users = await User.find({ role })
+      .select('-password')
+      .populate('profile')
+      .populate('collegeId');
     
     res.json({
       role,
@@ -196,8 +209,14 @@ router.get("/role/:role", async (req, res) => {
  */
 router.get("/:id", async (req, res) => {
   try {
-    const user = await User.findById(req.params.id);
-    user ? res.json(user) : res.status(404).json({ message: "User not found" });
+    const user = await User.findById(req.params.id)
+      .select('-password')
+      .populate('profile')
+      .populate('collegeId');
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    res.json(user);
   } catch (error) {
     res.status(500).json({ message: "Error fetching user", error });
   }
@@ -207,19 +226,41 @@ router.get("/:id", async (req, res) => {
  * @route PUT /users/:id
  * @desc Update a user
  */
-router.put("/:id", upload.single("resume"), async (req, res) => {
+router.put("/:id", async (req, res) => {
   try {
-    const { name, email, role, department } = req.body;
-    const resume = req.file ? req.file.buffer.toString("base64") : null;
+    const { name, email, role, department, collegeId, rollNumber, age, dob, address, phone, degree, batch, workExperience } = req.body;
 
     // Find and update user
     const updatedUser = await User.findByIdAndUpdate(
       req.params.id,
-      { name, email, role, department, resume },
+      { name, email, role, department, collegeId },
       { new: true }
-    );
+    )
+      .select('-password')
+      .populate('collegeId');
 
-    res.json(updatedUser);
+    if (!updatedUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // Update or create profile if student or alumni
+    let profile = null;
+    if (updatedUser.role === 'student' || updatedUser.role === 'alumni') {
+      profile = await Profile.findOneAndUpdate(
+        { userId: updatedUser._id },
+        { rollNumber, age, dob, address, phone, degree, batch, workExperience },
+        { new: true, upsert: true }
+      );
+    }
+
+    // Don't send password in response
+    const userResponse = updatedUser.toObject();
+    delete userResponse.password;
+    if (profile) {
+      userResponse.profile = profile;
+    }
+
+    res.json(userResponse);
   } catch (error) {
     res.status(500).json({ message: "Error updating user", error });
   }
@@ -231,7 +272,12 @@ router.put("/:id", upload.single("resume"), async (req, res) => {
  */
 router.delete("/:id", async (req, res) => {
   try {
-    await User.findByIdAndDelete(req.params.id);
+    const deletedUser = await User.findByIdAndDelete(req.params.id);
+    if (!deletedUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    // Delete associated profile
+    await Profile.findOneAndDelete({ userId: req.params.id });
     res.json({ message: "User deleted successfully" });
   } catch (error) {
     res.status(500).json({ message: "Error deleting user", error });

@@ -49,29 +49,29 @@ function LiveUpdates() {
   const [commentText, setCommentText] = useState("");
 
   useEffect(() => {
-    fetch("http://127.0.0.1:5000/api/updates") // Replace with your actual API URL
+    // Load only update posts from Post API
+    fetch("http://127.0.0.1:5000/api/posts?postType=update")
       .then((response) => response.json())
       .then((data) => {
-        // Add engagement stats to updates
-        const updatesWithStats = data.map(update => ({
-          ...update,
-          likes: Math.floor(Math.random() * 50),
-          comments: Math.floor(Math.random() * 20),
-          shares: Math.floor(Math.random() * 15),
-          views: Math.floor(Math.random() * 200) + 50,
-          postedBy: "Placement Cell",
-          postedDate: new Date(update.created_at || Date.now()).toLocaleDateString('en-US', { 
-            month: 'short', 
-            day: 'numeric',
-            year: 'numeric'
-          }),
-          commentsList: [
-            { id: 1, author: "Student User", text: "Thanks for the update!", timestamp: "2 hours ago" }
-          ]
+        const posts = (Array.isArray(data) ? data : []).map((p) => ({
+          id: p._id,
+          heading: p.heading,
+          description: p.description,
+          referenceId: p.referenceId,
+          postType: p.postType,
+          likes: Array.isArray(p.likes) ? p.likes.length : 0,
+          likedBy: Array.isArray(p.likes) ? p.likes : [],
+          comments: Array.isArray(p.comments) ? p.comments.length : 0,
+          shares: p.shares || 0,
+          views: 0,
+          postedBy: p.postedBy || 'User',
+          postedById: p.postedById || null,
+          postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
         }));
-        setUpdates(updatesWithStats);
+        setUpdates(posts);
       })
-      .catch((error) => console.error("Error fetching updates:", error));
+      .catch((error) => console.error("Error fetching update posts:", error));
   }, []);
 
   const toggleReadMore = (updateId) => {
@@ -81,10 +81,17 @@ function LiveUpdates() {
     }));
   };
 
-  const handleLike = (updateId) => {
-    setUpdates(updates.map(update => 
-      update.id === updateId ? { ...update, likes: update.likes + 1 } : update
-    ));
+  const handleLike = async (updateId) => {
+    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId })
+      });
+      const data = await res.json();
+      setUpdates(updates.map(u => u.id === updateId ? { ...u, likes: data.likes } : u));
+    } catch (e) { console.error(e); }
   };
 
   const handleComment = (updateId) => {
@@ -99,38 +106,50 @@ function LiveUpdates() {
     setSelectedUpdateForComment(null);
   };
 
-  const handleSubmitComment = (e) => {
+  const handleSubmitComment = async (e) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
-
-    const newComment = {
-      id: selectedUpdateForComment.commentsList ? selectedUpdateForComment.commentsList.length + 1 : 1,
-      author: localStorage.getItem("name") || "Anonymous User",
-      text: commentText,
-      timestamp: "Just now"
-    };
-
-    setUpdates(updates.map(update => {
-      if (update.id === selectedUpdateForComment.id) {
-        const updatedCommentsList = update.commentsList ? [...update.commentsList, newComment] : [newComment];
-        return {
-          ...update,
-          commentsList: updatedCommentsList,
-          comments: updatedCommentsList.length
-        };
-      }
-      return update;
-    }));
-
-    setCommentText("");
-    alert("Comment posted successfully!");
+    if (!commentText.trim() || !selectedUpdateForComment) return;
+    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${selectedUpdateForComment.id}/comment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, text: commentText })
+      });
+      const comments = await res.json();
+      setUpdates(updates.map(u => u.id === selectedUpdateForComment.id ? { ...u, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } : u));
+      setCommentText('');
+      alert('Comment posted successfully!');
+    } catch (e) { console.error(e); }
   };
 
-  const handleShare = (updateId) => {
-    setUpdates(updates.map(update => 
-      update.id === updateId ? { ...update, shares: update.shares + 1 } : update
-    ));
-    alert("Update shared!");
+  const handleShare = async (updateId) => {
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/share`, { method: 'POST' });
+      const data = await res.json();
+      setUpdates(updates.map(u => u.id === updateId ? { ...u, shares: data.shares } : u));
+      alert('Update shared!');
+    } catch (e) { console.error(e); }
+  };
+
+  const handleDelete = async (update) => {
+    const currentUserId = localStorage.getItem('userId') || '';
+    if (update.postedById && update.postedById !== currentUserId) {
+      alert('You can only delete your own posts.');
+      return;
+    }
+    if (!window.confirm('Delete this update post?')) return;
+    try {
+      if (update.referenceId) {
+        try { await fetch(`http://127.0.0.1:5000/api/updates/${update.referenceId}`, { method: 'DELETE' }); } catch (_) {}
+      }
+      await fetch(`http://127.0.0.1:5000/api/posts/${update.id}`, { method: 'DELETE' });
+      setUpdates(prev => prev.filter(u => u.id !== update.id));
+      alert('Update post deleted');
+    } catch (e) {
+      console.error(e);
+      alert('Failed to delete update post');
+    }
   };
 
   const truncateText = (text, maxLength) => {
@@ -155,26 +174,47 @@ function LiveUpdates() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
-    const newUpdate = {
-      id: updates.length + 1,
-      ...updateFormData,
-      postedBy: "Placement Cell",
-      postedDate: new Date().toLocaleDateString('en-US', { 
-        month: 'short', 
-        day: 'numeric',
-        year: 'numeric'
-      }),
-      likes: 0,
-      comments: 0,
-      shares: 0,
-      views: 0,
-      commentsList: []
-    };
+    // Create update on backend then create a Post
+    fetch("http://127.0.0.1:5000/api/updates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updateFormData),
+    })
+      .then((res) => res.json())
+      .then(async (savedUpdate) => {
+        const postRes = await fetch("http://127.0.0.1:5000/api/posts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            heading: savedUpdate.heading,
+            description: savedUpdate.description,
+            postType: "update",
+            referenceId: savedUpdate._id,
+            postedById: localStorage.getItem('userId') || undefined,
+          }),
+        });
 
-    setUpdates([newUpdate, ...updates]);
-    alert("Update posted successfully!");
-    handleClose();
+        const newPost = await postRes.json();
+
+        const displayUpdate = {
+          id: newPost._id,
+          heading: newPost.heading,
+          description: newPost.description,
+          postedBy: newPost.postedBy || 'User',
+          postedById: newPost.postedById || (localStorage.getItem('userId') || null),
+          postedDate: new Date(newPost.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          views: 0,
+          commentsList: [],
+  };
+
+  setUpdates([displayUpdate, ...updates]);
+  alert("Update posted successfully!");
+  handleClose();
+      })
+      .catch((err) => { console.error(err); alert("Failed to post update"); });
   };
 
   return (
@@ -458,6 +498,21 @@ function LiveUpdates() {
                     >
                       <FaShare /> Share
                     </Button>
+                  {(update.postedById && update.postedById === (localStorage.getItem('userId') || '')) && (
+                    <Button
+                        variant="outline-danger"
+                        style={{
+                          fontSize: "14px",
+                          fontWeight: "600",
+                          padding: "10px 20px",
+                          borderRadius: "8px",
+                          flex: 1
+                        }}
+                        onClick={() => handleDelete(update)}
+                      >
+                        Delete
+                      </Button>
+                    )}
                   </div>
                 </Card.Body>
               </Card>

@@ -5,73 +5,44 @@ import "bootstrap/dist/css/bootstrap.min.css";
 function AdminImageTable() {
   const [images, setImages] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [showModal, setShowModal] = useState(false);
-  const [editingImage, setEditingImage] = useState(null);
-  const [formData, setFormData] = useState({
-    heading: "",
-    description: "",
-    image: "",
-  });
 
   useEffect(() => {
-    fetch("http://127.0.0.1:5000/api/photo")
+    // Fetch from posts API with postType=photo to get engagement data
+    fetch("http://127.0.0.1:5000/api/posts?postType=photo")
       .then((response) => response.json())
-      .then((data) => setImages(data))
-      .catch((error) => console.error("Error fetching photos:", error));
+      .then((data) => {
+        const photoPosts = Array.isArray(data) ? data : [];
+        // Map post data directly - image is already in the post
+        const mapped = photoPosts.map(post => ({
+          _id: post._id,
+          heading: post.heading || "N/A",
+          description: post.description || "N/A",
+          image: post.image || "", // Already in correct format from posts API
+          likes: Array.isArray(post.likes) ? post.likes : [],
+          comments: Array.isArray(post.comments) ? post.comments : [],
+          shares: post.shares || 0,
+          referenceId: post.referenceId,
+          postedBy: post.postedBy,
+          postedDate: post.createdAt
+        }));
+        setImages(mapped);
+      })
+      .catch((error) => console.error("Error fetching photo posts:", error));
   }, []);
 
   const filteredImages = images.filter((image) =>
-    image.heading.toLowerCase().includes(searchTerm.toLowerCase())
+    (image.heading || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleChange = (e) => {
-    const { name, value, files } = e.target;
-    setFormData({ ...formData, [name]: files ? files[0] : value });
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const formDataToSend = new FormData();
-    formDataToSend.append("heading", formData.heading);
-    formDataToSend.append("description", formData.description);
-    if (formData.image) {
-      formDataToSend.append("image", formData.image);
-    }
-    const url = editingImage
-      ? `http://127.0.0.1:5000/api/photo/${editingImage._id}`
-      : "http://127.0.0.1:5000/api/photo";
-    const method = editingImage ? "PUT" : "POST";
-
-    fetch(url, { method, body: formDataToSend })
-      .then((response) => response.json())
-      .then(() => {
-        setShowModal(false);
-        setEditingImage(null);
-        window.location.reload();
-      })
-      .catch((error) => console.error("Error saving photo:", error));
-  };
-
   const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this image?")) {
-      fetch(`http://127.0.0.1:5000/api/photo/${id}`, { method: "DELETE" })
+    if (window.confirm("Are you sure you want to delete this photo post?")) {
+      fetch(`http://127.0.0.1:5000/api/posts/${id}`, { method: "DELETE" })
         .then(() => {
-          window.location.reload();
+          setImages(images.filter(img => img._id !== id));
+          alert("Photo post deleted successfully");
         })
         .catch((error) => console.error("Error deleting photo:", error));
     }
-  };
-
-  const handleAdd = () => {
-    setFormData({ heading: "", description: "", image: "" });
-    setEditingImage(null);
-    setShowModal(true);
-  };
-
-  const handleEdit = (image) => {
-    setFormData({ heading: image.heading, description: image.description });
-    setEditingImage(image);
-    setShowModal(true);
   };
 
   return (
@@ -88,7 +59,7 @@ function AdminImageTable() {
         className="text-center mb-4"
         style={{ color: "#008080", fontWeight: "bold" }}
       >
-        Admin Image Table
+        Photo Posts - Admin View
       </h2>
       <div className="d-flex justify-content-between align-items-center mb-4">
         <Form.Control
@@ -98,12 +69,6 @@ function AdminImageTable() {
           onChange={(e) => setSearchTerm(e.target.value)}
           style={{ maxWidth: "400px", borderColor: "#008080" }}
         />
-        <Button
-          style={{ backgroundColor: "#008080", borderColor: "#008080" }}
-          onClick={handleAdd}
-        >
-          + Add Image
-        </Button>
       </div>
       <Table striped bordered hover responsive className="shadow-sm rounded">
         <thead
@@ -114,6 +79,9 @@ function AdminImageTable() {
             <th>Image</th>
             <th>Heading</th>
             <th>Description</th>
+            <th>👍 Likes</th>
+            <th>💬 Comments</th>
+            <th>📤 Shares</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -123,24 +91,20 @@ function AdminImageTable() {
               <tr key={index}>
                 <td className="text-center">
                   <img
-                    src={`data:image/png;base64,${image.image}`}
-                    alt={image.heading}
+                    src={image.image ? (image.image.startsWith('data:') ? image.image : (image.image.startsWith('/uploads/') ? `http://127.0.0.1:5000${image.image}` : `data:image/png;base64,${image.image}`)) : "/placeholder.png"}
+                    alt={image.heading || "photo"}
                     className="rounded shadow-sm"
-                    style={{ width: "80px", height: "80px" }}
+                    style={{ width: "80px", height: "80px", objectFit: "cover" }}
+                    onError={(e) => { e.target.src = "/placeholder.png"; }}
                   />
                 </td>
-                <td className="text-center">{image.heading}</td>
-                <td className="text-center">{image.description}</td>
+                <td className="text-center">{image.heading || "N/A"}</td>
+                <td className="text-center">{image.description || "N/A"}</td>
+                <td className="text-center"><strong>{image.likes.length || 0}</strong></td>
+                <td className="text-center"><strong>{image.comments.length || 0}</strong></td>
+                <td className="text-center"><strong>{image.shares || 0}</strong></td>
                 <td className="text-center">
                 <Button
-                    className="me-2 text-white"
-                    style={{ backgroundColor: "#008080", borderColor: "#008080" }}
-                    size="sm"
-                    onClick={() => handleEdit(image)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
                     className="text-white"
                     style={{ backgroundColor: "#ff4d4d", borderColor: "#ff4d4d" }}
                     size="sm"
@@ -153,54 +117,13 @@ function AdminImageTable() {
             ))
           ) : (
             <tr>
-              <td colSpan="4" className="text-center text-danger">
+              <td colSpan="7" className="text-center text-danger">
                 No images found
               </td>
             </tr>
           )}
         </tbody>
       </Table>
-      <Modal show={showModal} onHide={() => setShowModal(false)}>
-        <Modal.Header closeButton>
-          <Modal.Title>{editingImage ? "Edit Image" : "Add Image"}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <Form onSubmit={handleSubmit}>
-            <Form.Group className="mb-3">
-              <Form.Label>Heading</Form.Label>
-              <Form.Control
-                type="text"
-                name="heading"
-                value={formData.heading}
-                onChange={handleChange}
-                required
-              />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label>Description</Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={3}
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                required
-              />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label>Upload Image</Form.Label>
-              <Form.Control type="file" name="image" onChange={handleChange} />
-            </Form.Group>
-            <Button
-              className="w-100"
-              style={{ backgroundColor: "#008080", borderColor: "#008080" }}
-              type="submit"
-            >
-              {editingImage ? "Update" : "Add"}
-            </Button>
-          </Form>
-        </Modal.Body>
-      </Modal>
     </Container>
   );
 }

@@ -5,89 +5,49 @@ import "bootstrap/dist/css/bootstrap.min.css";
 const JobTable = () => {
     const [jobs, setJobs] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
-    const [showModal, setShowModal] = useState(false);
-    const [editingJob, setEditingJob] = useState(null);
-    const [formData, setFormData] = useState({
-        title: "",
-        description: "",
-        eligibility: "",
-        location: "",
-        type: "",
-    });
 
     // Fetch jobs from API
     useEffect(() => {
-        fetch("http://127.0.0.1:5000/api/jobs")
+        // Fetch from posts API with postType=job to get engagement data
+        fetch("http://127.0.0.1:5000/api/posts?postType=job")
             .then((response) => response.json())
-            .then((data) => setJobs(data))
-            .catch((error) => console.error("Error fetching jobs:", error));
-    }, []);
-
-    // Handle form input changes
-    const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
-
-    // Handle form submission
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const url = editingJob
-            ? `http://127.0.0.1:5000/api/jobs/${editingJob._id}`
-            : "http://127.0.0.1:5000/api/jobs";
-        const method = editingJob ? "PUT" : "POST";
-
-        fetch(url, {
-            method,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(formData),
-        })
-            .then((response) => response.json())
-            .then(() => {
-                setShowModal(false);
-                setEditingJob(null);
-                window.location.reload(); // Refresh data
+            .then((data) => {
+                const jobPosts = Array.isArray(data) ? data : [];
+                // Also fetch original job data to get title, description, etc.
+                return fetch("http://127.0.0.1:5000/api/jobs")
+                    .then((res) => res.json())
+                    .then((jobsData) => {
+                        const jobsMap = {};
+                        (Array.isArray(jobsData) ? jobsData : []).forEach(job => {
+                            jobsMap[job._id] = job;
+                        });
+                        // Merge job details with post engagement data
+                        const merged = jobPosts.map(post => ({
+                            ...jobsMap[post.referenceId],
+                            ...post,
+                            _id: post._id // Keep post ID for deletion
+                        }));
+                        setJobs(merged);
+                    });
             })
-            .catch((error) => console.error("Error saving job:", error));
-    };
-
-    // Handle edit button click
-    const handleEdit = (job) => {
-        setFormData({
-            title: job.title,
-            description: job.description,
-            eligibility: job.eligibility,
-            location: job.location,
-            type: job.type,
-        });
-        setEditingJob(job);
-        setShowModal(true);
-    };
+            .catch((error) => console.error("Error fetching job posts:", error));
+    }, []);
 
     // Handle delete job
     const handleDelete = (id) => {
-        if (window.confirm("Are you sure you want to delete this job?")) {
-            fetch(`http://127.0.0.1:5000/api/jobs/${id}`, { method: "DELETE" })
-                .then(() => window.location.reload())
+        if (window.confirm("Are you sure you want to delete this job post?")) {
+            fetch(`http://127.0.0.1:5000/api/posts/${id}`, { method: "DELETE" })
+                .then(() => {
+                    setJobs(jobs.filter(job => job._id !== id));
+                    alert("Job post deleted successfully");
+                })
                 .catch((error) => console.error("Error deleting job:", error));
         }
     };
 
-    // Handle add button click
-    const handleAdd = () => {
-        setFormData({
-            title: "",
-            description: "",
-            eligibility: "",
-            location: "",
-            type: "",
-        });
-        setEditingJob(null);
-        setShowModal(true);
-    };
-
     // Filter jobs based on search term
     const filteredJobs = jobs.filter((job) =>
-        job.title.toLowerCase().includes(searchTerm.toLowerCase())
+        (job.title || "").toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     return (
@@ -104,7 +64,7 @@ const JobTable = () => {
                 className="text-center mb-4"
                 style={{ color: "#008080", fontWeight: "bold" }}
             >
-                Admin Job Table
+                Job Posts - Admin View
             </h2>
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <Form.Control
@@ -114,12 +74,6 @@ const JobTable = () => {
                     onChange={(e) => setSearchTerm(e.target.value)}
                     style={{ maxWidth: "400px", borderColor: "#008080" }}
                 />
-                <Button
-                    style={{ backgroundColor: "#008080", borderColor: "#008080" }}
-                    onClick={handleAdd}
-                >
-                    + Add Job
-                </Button>
             </div>
             <Table striped bordered hover responsive className="shadow-sm rounded">
                 <thead
@@ -133,6 +87,9 @@ const JobTable = () => {
                         <th>Eligibility</th>
                         <th>Location</th>
                         <th>Type</th>
+                        <th>👍 Likes</th>
+                        <th>💬 Comments</th>
+                        <th>📤 Shares</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -141,23 +98,15 @@ const JobTable = () => {
                         filteredJobs.map((job, index) => (
                             <tr key={index}>
                                 <td style={{maxWidth:"150px"}} className="text-center">{job._id}</td>
-                                <td className="text-center">{job.title}</td>
-                                <td style={{maxWidth:"300px"}} className="text-center">{job.description}</td>
-                                <td style={{maxWidth:"300px"}} className="text-center">{job.eligibility}</td>
-                                <td className="text-center">{job.location}</td>
-                                <td className="text-center">{job.type}</td>
+                                <td className="text-center">{job.title || "N/A"}</td>
+                                <td style={{maxWidth:"300px"}} className="text-center">{job.description || "N/A"}</td>
+                                <td style={{maxWidth:"300px"}} className="text-center">{job.eligibility || "N/A"}</td>
+                                <td className="text-center">{job.location || "N/A"}</td>
+                                <td className="text-center">{job.type || "N/A"}</td>
+                                <td className="text-center"><strong>{Array.isArray(job.likes) ? job.likes.length : 0}</strong></td>
+                                <td className="text-center"><strong>{Array.isArray(job.comments) ? job.comments.length : 0}</strong></td>
+                                <td className="text-center"><strong>{job.shares || 0}</strong></td>
                                 <td className="text-center">
-                                    <Button
-                                        className="me-2 text-white"
-                                        style={{
-                                            backgroundColor: "#008080",
-                                            borderColor: "#008080",
-                                        }}
-                                        size="sm"
-                                        onClick={() => handleEdit(job)}
-                                    >
-                                        Edit
-                                    </Button>
                                     <Button
                                         className="text-white"
                                         style={{
@@ -174,80 +123,13 @@ const JobTable = () => {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan="6" className="text-center text-danger">
+                            <td colSpan="10" className="text-center text-danger">
                                 No jobs found
                             </td>
                         </tr>
                     )}
                 </tbody>
             </Table>
-            <Modal show={showModal} onHide={() => setShowModal(false)}>
-                <Modal.Header closeButton>
-                    <Modal.Title>{editingJob ? "Edit Job" : "Add Job"}</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    <Form onSubmit={handleSubmit}>
-                        <Form.Group className="mb-3">
-                            <Form.Label>Title</Form.Label>
-                            <Form.Control
-                                type="text"
-                                name="title"
-                                value={formData.title}
-                                onChange={handleChange}
-                                required
-                            />
-                        </Form.Group>
-                        <Form.Group className="mb-3">
-                            <Form.Label>Description</Form.Label>
-                            <Form.Control
-                                as="textarea"
-                                rows={3}
-                                name="description"
-                                value={formData.description}
-                                onChange={handleChange}
-                                required
-                            />
-                        </Form.Group>
-                        <Form.Group className="mb-3">
-                            <Form.Label>Eligibility</Form.Label>
-                            <Form.Control
-                                type="text"
-                                name="eligibility"
-                                value={formData.eligibility}
-                                onChange={handleChange}
-                                required
-                            />
-                        </Form.Group>
-                        <Form.Group className="mb-3">
-                            <Form.Label>Location</Form.Label>
-                            <Form.Control
-                                type="text"
-                                name="location"
-                                value={formData.location}
-                                onChange={handleChange}
-                                required
-                            />
-                        </Form.Group>
-                        <Form.Group className="mb-3">
-                            <Form.Label>Type</Form.Label>
-                            <Form.Control
-                                type="text"
-                                name="type"
-                                value={formData.type}
-                                onChange={handleChange}
-                                required
-                            />
-                        </Form.Group>
-                        <Button
-                            className="w-100"
-                            style={{ backgroundColor: "#008080", borderColor: "#008080" }}
-                            type="submit"
-                        >
-                            {editingJob ? "Update" : "Add"}
-                        </Button>
-                    </Form>
-                </Modal.Body>
-            </Modal>
         </Container>
     );
 };

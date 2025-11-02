@@ -1,72 +1,182 @@
 import React, { useState, useEffect } from "react";
-import { Table, Form, Container, Button, Modal } from "react-bootstrap";
+import { Table, Form, Container, Button, Modal, Row, Col } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
 
 const StudentList = () => {
     const [students, setStudents] = useState([]);
+    const [batches, setBatches] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [showModal, setShowModal] = useState(false);
     const [editingStudent, setEditingStudent] = useState(null);
     const [formData, setFormData] = useState({
         name: "",
+        rollNumber: "",
+        age: "",
+        dob: "",
+        address: "",
+        phone: "",
+        email: "",
+        college: "",
+        degree: "",
+        batch: "",
+        role: "student", // Always student when admin creates
         department: "",
-        company: "",
-        package: "",
+        workExperience: "",
+        password: "" // for API
     });
 
-    // Fetch students from API
     useEffect(() => {
-        fetch("http://127.0.0.1:5000/api/list")
-            .then((response) => response.json())
-            .then((data) => setStudents(data))
-            .catch((error) => console.error("Error fetching students:", error));
+        fetchBatches();
     }, []);
 
-    // Handle form input changes
-    const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+    useEffect(() => {
+        if (batches.length > 0) {
+            fetchStudents();
+        }
+    }, [batches]);
+
+    const fetchBatches = async () => {
+        try {
+            const response = await fetch("http://127.0.0.1:5000/api/batches");
+            const data = await response.json();
+            setBatches(data.batches || []);
+        } catch (error) {
+            console.error("Error fetching batches:", error);
+        }
+    };
+
+    const fetchStudents = async () => {
+        try {
+            const response = await fetch("http://127.0.0.1:5000/api/users");
+            const data = await response.json();
+            let users = data.users || [];
+            // Filter to students and alumni
+            users = users.filter(u => u.role === 'student' || u.role === 'alumni');
+            // Auto promote based on batch
+            const currentDate = new Date();
+            users = users.map(user => {
+                const batch = batches.find(b => b.batchName === (user.profile ? user.profile.batch : ''));
+                if (batch && new Date(batch.endDate) < currentDate && user.role === "student") {
+                    // Update role in DB
+                    updateRole(user._id, "alumni");
+                    return { ...user, role: "alumni" };
+                }
+                return user;
+            });
+            setStudents(users);
+        } catch (error) {
+            console.error("Error fetching students:", error);
+        }
+    };
+
+    const updateRole = async (id, role) => {
+        try {
+            await fetch(`http://127.0.0.1:5000/api/users/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ role }),
+            });
+        } catch (error) {
+            console.error("Error updating role:", error);
+        }
+    };
+
+    // Format DOB to ddmmyyyy for password
+    const formatDob = (dob) => {
+        if (!dob) return "";
+        const [year, month, day] = dob.split('-');
+        return `${day}${month}${year}`;
     };
 
     // Handle form submission
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        const url = editingStudent
-            ? `http://127.0.0.1:5000/api/list/${editingStudent._id}`
-            : "http://127.0.0.1:5000/api/list";
-        const method = editingStudent ? "PUT" : "POST";
+        try {
+            const url = editingStudent
+                ? `http://127.0.0.1:5000/api/users/${editingStudent._id}`
+                : "http://127.0.0.1:5000/api/users";
+            const method = editingStudent ? "PUT" : "POST";
 
-        fetch(url, {
-            method,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(formData),
-        })
-            .then((response) => response.json())
-            .then(() => {
+            let dataToSend = { ...formData };
+            if (!editingStudent) {
+                // For new student, set password to ddmmyyyy format
+                dataToSend.password = formatDob(formData.dob);
+            } else {
+                // For edit, don't send password
+                delete dataToSend.password;
+            }
+
+            const response = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(dataToSend),
+            });
+
+            if (response.ok) {
                 setShowModal(false);
                 setEditingStudent(null);
-                window.location.reload(); // Refresh data
-            })
-            .catch((error) => console.error("Error saving student:", error));
+                setFormData({
+                    name: "",
+                    rollNumber: "",
+                    age: "",
+                    dob: "",
+                    address: "",
+                    phone: "",
+                    email: "",
+                    college: "",
+                    degree: "",
+                    batch: "",
+                    role: "student",
+                    department: "",
+                    workExperience: "",
+                    password: ""
+                });
+                fetchStudents();
+            } else {
+                alert("Error saving student");
+            }
+        } catch (error) {
+            console.error("Error saving student:", error);
+        }
     };
 
     // Handle edit button click
     const handleEdit = (student) => {
         setFormData({
             name: student.name,
+            rollNumber: student.profile ? student.profile.rollNumber : '',
+            age: student.profile ? student.profile.age : '',
+            dob: student.profile ? (student.profile.dob ? student.profile.dob.split('T')[0] : '') : '',
+            address: student.profile ? student.profile.address : '',
+            phone: student.profile ? student.profile.phone : '',
+            email: student.email,
+            college: student.profile ? student.profile.college : '',
+            degree: student.profile ? student.profile.degree : '',
+            batch: student.profile ? student.profile.batch : '',
+            role: student.role,
             department: student.department,
-            company: student.company,
-            package: student.package,
+            workExperience: student.profile ? student.profile.workExperience : '',
+            password: "defaultpassword" // not used for edit
         });
         setEditingStudent(student);
         setShowModal(true);
     };
 
     // Handle delete student
-    const handleDelete = (id) => {
+    const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this student?")) {
-            fetch(`http://127.0.0.1:5000/api/list/${id}`, { method: "DELETE" })
-                .then(() => window.location.reload())
-                .catch((error) => console.error("Error deleting student:", error));
+            try {
+                const response = await fetch(`http://127.0.0.1:5000/api/users/${id}`, {
+                    method: "DELETE",
+                });
+                if (response.ok) {
+                    fetchStudents();
+                } else {
+                    alert("Error deleting student");
+                }
+            } catch (error) {
+                console.error("Error deleting student:", error);
+            }
         }
     };
 
@@ -74,12 +184,27 @@ const StudentList = () => {
     const handleAdd = () => {
         setFormData({
             name: "",
+            rollNumber: "",
+            age: "",
+            dob: "",
+            address: "",
+            phone: "",
+            email: "",
+            college: "",
+            degree: "",
+            batch: "",
+            role: "student", // Always student
             department: "",
-            company: "",
-            package: "",
+            workExperience: "",
+            password: ""
         });
         setEditingStudent(null);
         setShowModal(true);
+    };
+
+    // Handle form input changes
+    const handleChange = (e) => {
+        setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
     // Filter students based on search term
@@ -101,7 +226,7 @@ const StudentList = () => {
                 className="text-center mb-4"
                 style={{ color: "#008080", fontWeight: "bold" }}
             >
-                Student List
+                Student/Alumni Management
             </h2>
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <Form.Control
@@ -115,7 +240,7 @@ const StudentList = () => {
                     style={{ backgroundColor: "#008080", borderColor: "#008080" }}
                     onClick={handleAdd}
                 >
-                    + Add Student
+                    + Add User
                 </Button>
             </div>
             <Table striped bordered hover responsive className="shadow-sm rounded">
@@ -125,20 +250,24 @@ const StudentList = () => {
                 >
                     <tr>
                         <th>Name</th>
+                        <th>Roll Number</th>
+                        <th>Email</th>
+                        <th>Batch</th>
+                        <th>Role</th>
                         <th>Department</th>
-                        <th>Company</th>
-                        <th>Package</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {filteredStudents.length > 0 ? (
-                        filteredStudents.map((student, index) => (
-                            <tr key={index}>
+                        filteredStudents.map((student) => (
+                            <tr key={student._id}>
                                 <td className="text-center">{student.name}</td>
+                                <td className="text-center">{student.profile ? student.profile.rollNumber : ''}</td>
+                                <td className="text-center">{student.email}</td>
+                                <td className="text-center">{student.profile ? student.profile.batch : ''}</td>
+                                <td className="text-center">{student.role}</td>
                                 <td className="text-center">{student.department}</td>
-                                <td className="text-center">{student.company}</td>
-                                <td className="text-center">{student.package}</td>
                                 <td className="text-center">
                                     <Button
                                         className="me-2 text-white"
@@ -167,31 +296,109 @@ const StudentList = () => {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan="5" className="text-center text-danger">
-                                No students found
+                            <td colSpan="7" className="text-center text-danger">
+                                No users found
                             </td>
                         </tr>
                     )}
                 </tbody>
             </Table>
-            <Modal show={showModal} onHide={() => setShowModal(false)}>
+            <Modal show={showModal} onHide={() => setShowModal(false)} size="lg">
                 <Modal.Header closeButton>
                     <Modal.Title>
-                        {editingStudent ? "Edit Student" : "Add Student"}
+                        {editingStudent ? "Edit User" : "Add User"}
                     </Modal.Title>
                 </Modal.Header>
                 <Modal.Body>
                     <Form onSubmit={handleSubmit}>
+                        <Row>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Name</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        name="name"
+                                        value={formData.name}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Roll Number</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        name="rollNumber"
+                                        value={formData.rollNumber}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                        </Row>
+                        <Row>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Age</Form.Label>
+                                    <Form.Control
+                                        type="number"
+                                        name="age"
+                                        value={formData.age}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Date of Birth</Form.Label>
+                                    <Form.Control
+                                        type="date"
+                                        name="dob"
+                                        value={formData.dob}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                        </Row>
                         <Form.Group className="mb-3">
-                            <Form.Label>Name</Form.Label>
+                            <Form.Label>Address</Form.Label>
                             <Form.Control
                                 type="text"
-                                name="name"
-                                value={formData.name}
+                                name="address"
+                                value={formData.address}
                                 onChange={handleChange}
                                 required
                             />
                         </Form.Group>
+                        <Row>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Phone Number</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        name="phone"
+                                        value={formData.phone}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Email</Form.Label>
+                                    <Form.Control
+                                        type="email"
+                                        name="email"
+                                        value={formData.email}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                        </Row>
                         <Form.Group className="mb-3">
                             <Form.Label>Department</Form.Label>
                             <Form.Control
@@ -202,26 +409,48 @@ const StudentList = () => {
                                 required
                             />
                         </Form.Group>
+                        <Row>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Current College Name</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        name="college"
+                                        value={formData.college}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                            <Col md={6}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Degree</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        name="degree"
+                                        value={formData.degree}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </Form.Group>
+                            </Col>
+                        </Row>
                         <Form.Group className="mb-3">
-                            <Form.Label>Company</Form.Label>
+                            <Form.Label>Batch</Form.Label>
                             <Form.Control
-                                type="text"
-                                name="company"
-                                value={formData.company}
+                                as="select"
+                                name="batch"
+                                value={formData.batch}
                                 onChange={handleChange}
                                 required
-                            />
+                            >
+                                <option value="">Select Batch</option>
+                                {batches.map(batch => (
+                                    <option key={batch._id} value={batch.batchName}>{batch.batchName}</option>
+                                ))}
+                            </Form.Control>
                         </Form.Group>
-                        <Form.Group className="mb-3">
-                            <Form.Label>Package</Form.Label>
-                            <Form.Control
-                                type="text"
-                                name="package"
-                                value={formData.package}
-                                onChange={handleChange}
-                                required
-                            />
-                        </Form.Group>
+
                         <Button
                             className="w-100"
                             style={{ backgroundColor: "#008080", borderColor: "#008080" }}

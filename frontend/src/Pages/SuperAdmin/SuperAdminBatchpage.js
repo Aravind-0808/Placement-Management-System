@@ -1,7 +1,7 @@
 import NavBar from "../../Components/Shared/Navbar";
-import ApplicationTable from "../../Components/Admin/ApplicationTable";
-import AdminSidebar from "../../Components/Admin/AdminSidebar";
-function AdminApplicationpage() {
+import AdminSidebar from "../../Components/SuperAdmin/AdminSidebar";
+import BatchTable from "../../Components/SuperAdmin/BatchTable";
+function SuperAdminBatchpage() {
   return (
     <div className="d-flex flex-column vh-100">
       {/* Top Navigation Bar */}
@@ -12,12 +12,12 @@ function AdminApplicationpage() {
         {/* Sidebar */}
         <AdminSidebar />
 
-        {/* Page Content - 3x3 Cards */}
+        {/* Page Content */}
         <div className="flex-grow-1 p-3">
-          <ApplicationTable/>
+          <BatchTable/>
         </div>
       </div>
     </div>
   );
 }
-export default AdminApplicationpage;
+export default SuperAdminBatchpage;

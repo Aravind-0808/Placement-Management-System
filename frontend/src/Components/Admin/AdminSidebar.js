@@ -79,9 +79,12 @@ function AdminSidebar() {
       {/* Sidebar Navigation */}
       <Nav className="flex-column p-3 mt-3">
         {[
-          { to: "/admin", icon: <FiHome />, label: "Dashboard" },
-          { to: "/admin/updates", icon: <FiUsers />, label: "Updates" },
-          { to: "/admin/application", icon: <FiClipboard />, label: "Applications" },
+          { to: "/admin/dash", icon: <FiHome />, label: "Dashboard" },
+          { to: "/admin/batch", icon: <FiCalendar />, label: "Batches" },
+          { to: "/admin/users", icon: <FiUsers />, label: "Users" },
+          { to: "/admin/job", icon: <FiBook />, label: "Jobs" },
+          { to: "/admin/photo", icon: <FiPaperclip />, label: "Photos" },
+          { to: "/admin/updates", icon: <FiClipboard />, label: "Updates" },
           { to: "/admin/feedback", icon: <FiCommand/>, label: "Feedback" },
           { to: "/", icon: <FiLogOut />, label: "Logout" },
         ].map((item, index) => (

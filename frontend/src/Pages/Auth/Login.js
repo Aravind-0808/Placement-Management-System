@@ -36,6 +36,13 @@ function Login() {
         localStorage.setItem("resume", data.user.resume);
         localStorage.setItem("id", data.user._id);
         localStorage.setItem("department", data.user.department);
+        localStorage.setItem("role", data.user.role);
+        localStorage.setItem("college", data.user.college || "");
+        
+        // Store profile data if available
+        if (data.user.profile) {
+          localStorage.setItem("profile", JSON.stringify(data.user.profile));
+        }
 
         const role = data.user.role;
         if (role === "admin") {

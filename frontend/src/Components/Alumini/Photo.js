@@ -55,35 +55,43 @@ function Photo() {
   const [commentText, setCommentText] = useState("");
 
   useEffect(() => {
-    fetch("http://127.0.0.1:5000/api/photo") // Replace with your actual API URL
+    // Load only photo posts from Post API so we can use like/comment/share
+    fetch("http://127.0.0.1:5000/api/posts?postType=photo")
       .then((response) => response.json())
       .then((data) => {
-        // Add engagement stats to photos
-        const photosWithStats = data.map(photo => ({
-          ...photo,
-          likes: Math.floor(Math.random() * 100),
-          comments: Math.floor(Math.random() * 30),
-          shares: Math.floor(Math.random() * 20),
-          views: Math.floor(Math.random() * 300) + 100,
-          postedBy: "Placement Team",
-          postedDate: new Date(photo.created_at || Date.now()).toLocaleDateString('en-US', { 
-            month: 'short', 
-            day: 'numeric',
-            year: 'numeric'
-          }),
-          commentsList: [
-            { id: 1, author: "Alumni Member", text: "Great memories! 📸", timestamp: "1 day ago" }
-          ]
+        const posts = (Array.isArray(data) ? data : []).map((p) => ({
+          id: p._id,
+          heading: p.heading,
+          description: p.description,
+          image: p.image ? (p.image.startsWith('/uploads/') ? `http://127.0.0.1:5000${p.image}` : p.image) : "",
+          referenceId: p.referenceId,
+          postType: p.postType,
+          likes: Array.isArray(p.likes) ? p.likes.length : 0,
+          likedBy: Array.isArray(p.likes) ? p.likes : [],
+          comments: Array.isArray(p.comments) ? p.comments.length : 0,
+          shares: p.shares || 0,
+          views: 0,
+          postedBy: p.postedBy || 'User',
+          postedById: p.postedById || null,
+          postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
         }));
-        setPhotos(photosWithStats);
+        setPhotos(posts);
       })
-      .catch((error) => console.error("Error fetching photos:", error));
+      .catch((error) => console.error("Error fetching photo posts:", error));
   }, []);
 
-  const handleLike = (photoId) => {
-    setPhotos(photos.map(photo => 
-      photo.id === photoId ? { ...photo, likes: photo.likes + 1 } : photo
-    ));
+  const handleLike = async (photoId) => {
+    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId })
+      });
+      const data = await res.json();
+      setPhotos(photos.map(p => p.id === photoId ? { ...p, likes: data.likes } : p));
+    } catch (e) { console.error(e); }
   };
 
   const handleComment = (photoId) => {
@@ -98,38 +106,52 @@ function Photo() {
     setSelectedPhotoForComment(null);
   };
 
-  const handleSubmitComment = (e) => {
+  const handleSubmitComment = async (e) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
-
-    const newComment = {
-      id: selectedPhotoForComment.commentsList ? selectedPhotoForComment.commentsList.length + 1 : 1,
-      author: localStorage.getItem("name") || "Anonymous User",
-      text: commentText,
-      timestamp: "Just now"
-    };
-
-    setPhotos(photos.map(photo => {
-      if (photo.id === selectedPhotoForComment.id) {
-        const updatedCommentsList = photo.commentsList ? [...photo.commentsList, newComment] : [newComment];
-        return {
-          ...photo,
-          commentsList: updatedCommentsList,
-          comments: updatedCommentsList.length
-        };
-      }
-      return photo;
-    }));
-
-    setCommentText("");
-    alert("Comment posted successfully!");
+    if (!commentText.trim() || !selectedPhotoForComment) return;
+    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${selectedPhotoForComment.id}/comment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, text: commentText })
+      });
+      const comments = await res.json();
+      setPhotos(photos.map(photo => photo.id === selectedPhotoForComment.id ? { ...photo, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } : photo));
+      setCommentText('');
+      alert('Comment posted successfully!');
+    } catch (e) { console.error(e); }
   };
 
-  const handleShare = (photoId) => {
-    setPhotos(photos.map(photo => 
-      photo.id === photoId ? { ...photo, shares: photo.shares + 1 } : photo
-    ));
-    alert("Photo shared!");
+  const handleShare = async (photoId) => {
+    try {
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/share`, { method: 'POST' });
+      const data = await res.json();
+      setPhotos(photos.map(p => p.id === photoId ? { ...p, shares: data.shares } : p));
+      alert('Photo shared!');
+    } catch (e) { console.error(e); }
+  };
+
+  const handleDelete = async (photo) => {
+    const currentUserId = localStorage.getItem('userId') || '';
+    if (photo.postedById && photo.postedById !== currentUserId) {
+      alert('You can only delete your own posts.');
+      return;
+    }
+    if (!window.confirm('Delete this photo post? This will remove the post and its photo.')) return;
+    try {
+      // Try deleting underlying photo first (ignore if missing)
+      if (photo.referenceId) {
+        try { await fetch(`http://127.0.0.1:5000/api/photo/${photo.referenceId}`, { method: 'DELETE' }); } catch (_) {}
+      }
+      // Delete the post itself
+      await fetch(`http://127.0.0.1:5000/api/posts/${photo.id}`, { method: 'DELETE' });
+      setPhotos(prev => prev.filter(p => p.id !== photo.id));
+      alert('Photo post deleted');
+    } catch (e) {
+      console.error(e);
+      alert('Failed to delete photo post');
+    }
   };
 
   const handleShow = () => {
@@ -154,28 +176,58 @@ function Photo() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
-    // In a real app, you'd upload the image to the server
-    const newPhoto = {
-      id: photos.length + 1,
-      ...photoFormData,
-      image: photoFormData.image ? URL.createObjectURL(photoFormData.image) : "",
-      postedBy: "Placement Team",
-      postedDate: new Date().toLocaleDateString('en-US', { 
-        month: 'short', 
-        day: 'numeric',
-        year: 'numeric'
-      }),
-      likes: 0,
-      comments: 0,
-      shares: 0,
-      views: 0,
-      commentsList: []
-    };
+    // Upload image to backend and create a Photo record
+    const form = new FormData();
+    form.append("heading", photoFormData.heading);
+    form.append("description", photoFormData.description);
+    form.append("image", photoFormData.image);
 
-    setPhotos([newPhoto, ...photos]);
-    alert("Photo posted successfully!");
-    handleClose();
+    fetch("http://127.0.0.1:5000/api/photo", {
+      method: "POST",
+      body: form,
+    })
+      .then((res) => res.json())
+      .then(async (savedPhoto) => {
+        // Create a Post referencing this photo
+            const postRes = await fetch("http://127.0.0.1:5000/api/posts", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                heading: savedPhoto.heading,
+                description: savedPhoto.description,
+                image: savedPhoto.image, // path returned by backend
+                postType: "photo",
+                referenceId: savedPhoto._id,
+                postedById: localStorage.getItem('userId') || undefined,
+              }),
+            });        const newPost = await postRes.json();
+
+        // Add returned post to UI feed
+        const displayPhoto = {
+          id: newPost._id,
+          heading: newPost.heading,
+          description: newPost.description,
+          image: newPost.image ? (newPost.image.startsWith('/uploads/') ? `http://127.0.0.1:5000${newPost.image}` : newPost.image) : '',
+              referenceId: savedPhoto._id,
+              postType: 'photo',
+              postedBy: newPost.postedBy || 'User',
+              postedById: newPost.postedById || (localStorage.getItem('userId') || null),
+              postedDate: new Date(newPost.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          views: 0,
+          commentsList: [],
+        };
+
+        setPhotos([displayPhoto, ...photos]);
+        alert("Photo posted successfully!");
+        handleClose();
+      })
+      .catch((err) => {
+        console.error("Upload error:", err);
+        alert("Failed to upload photo");
+      });
   };
 
   return (
@@ -311,9 +363,7 @@ function Photo() {
                 }}>
                   <img
                     className="photo-image"
-                    src={photo.image.startsWith('data:') || photo.image.startsWith('blob:') 
-                      ? photo.image 
-                      : `data:image/jpeg;base64,${photo.image}`}
+                    src={photo.image}
                     alt={photo.heading}
                     style={{
                       width: "100%",
@@ -449,6 +499,21 @@ function Photo() {
                     >
                       <FaShare /> Share
                     </Button>
+                    {(photo.postedById && photo.postedById === (localStorage.getItem('userId') || '')) && (
+                      <Button
+                        variant="outline-danger"
+                        style={{
+                          fontSize: "14px",
+                          fontWeight: "600",
+                          padding: "10px 20px",
+                          borderRadius: "8px",
+                          flex: 1
+                        }}
+                        onClick={() => handleDelete(photo)}
+                      >
+                        Delete
+                      </Button>
+                    )}
                   </div>
                 </Card.Body>
               </Card>

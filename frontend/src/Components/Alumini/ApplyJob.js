@@ -46,65 +46,57 @@ const customStyles = `
 `;
 
 function Job() {
-  // Mock data for job posts
-  const [jobs, setJobs] = useState([
-    {
-      _id: "1",
-      title: "Senior Software Engineer",
-      description: "We are looking for a Senior Software Engineer with 5+ years of experience in React, Node.js, and MongoDB. The ideal candidate should have strong problem-solving skills and experience in building scalable web applications. You will work with a dynamic team to develop innovative solutions for our clients. This is a great opportunity to work on cutting-edge technologies and grow your career in a supportive environment.",
-      eligibility: "B.Tech/M.Tech in CS/IT",
-      location: "Bangalore, India",
-      type: "Full-time",
-      company: "Tech Solutions Inc.",
-      postedBy: "John Doe",
-      postedDate: "2 days ago",
-      likes: 24,
-      comments: 8,
-      shares: 5,
-      views: 152,
-      commentsList: [
-        { id: 1, author: "Sarah Johnson", text: "Great opportunity! Is remote work possible?", timestamp: "1 day ago" },
-        { id: 2, author: "Mike Williams", text: "I have 6 years of experience in React and Node.js. How can I apply?", timestamp: "2 days ago" }
-      ]
-    },
-    {
-      _id: "2",
-      title: "Frontend Developer",
-      description: "Join our team as a Frontend Developer! We need someone proficient in React.js, CSS3, and responsive design.",
-      eligibility: "Any Graduate with relevant skills",
-      location: "Remote",
-      type: "Contract",
-      company: "Creative Designs Ltd.",
-      postedBy: "Jane Smith",
-      postedDate: "5 days ago",
-      likes: 15,
-      comments: 3,
-      shares: 2,
-      views: 98,
-      commentsList: [
-        { id: 1, author: "David Lee", text: "What's the hourly rate for this contract position?", timestamp: "3 days ago" }
-      ]
-    },
-    {
-      _id: "3",
-      title: "Data Scientist",
-      description: "Exciting opportunity for a Data Scientist with expertise in Python, Machine Learning, and Data Visualization. Work on real-world problems and make an impact!",
-      eligibility: "M.Tech/PhD in Data Science or related field",
-      location: "Hyderabad, India",
-      type: "Full-time",
-      company: "DataMinds Analytics",
-      postedBy: "Michael Chen",
-      postedDate: "1 week ago",
-      likes: 42,
-      comments: 12,
-      shares: 8,
-      views: 234,
-      commentsList: [
-        { id: 1, author: "Priya Sharma", text: "I have a PhD in Machine Learning. Is visa sponsorship available?", timestamp: "5 days ago" },
-        { id: 2, author: "Alex Brown", text: "This sounds perfect! What's the expected salary range?", timestamp: "6 days ago" }
-      ]
-    }
-  ]);
+  // Dynamic job posts loaded from backend
+  const [jobs, setJobs] = useState([]);
+  const [jobPostsMap, setJobPostsMap] = useState({}); // referenceId (job _id) -> post info
+
+  // Load jobs from backend on mount
+  useEffect(() => {
+    fetch("http://127.0.0.1:5000/api/jobs")
+      .then((res) => res.json())
+      .then((data) => {
+        const mapped = (Array.isArray(data) ? data : []).map((job) => ({
+          _id: job._id,
+          title: job.title,
+          description: job.description,
+          eligibility: job.eligibility,
+          location: job.location,
+          type: job.type,
+          company: job.company || "",
+          postedBy: job.postedBy || "Placement Team",
+          postedDate: new Date(job.created_at || job.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          views: 0,
+          commentsList: [],
+        }));
+        setJobs(mapped);
+      })
+      .catch((err) => console.error("Error loading jobs:", err));
+    // Also load Post records for jobs to enable like/comment/share
+    fetch("http://127.0.0.1:5000/api/posts?postType=job")
+      .then((res) => res.json())
+      .then((posts) => {
+        const map = {};
+        (Array.isArray(posts) ? posts : []).forEach((p) => {
+          if (p.referenceId) {
+            map[p.referenceId] = {
+              postId: p._id,
+              likes: Array.isArray(p.likes) ? p.likes.length : 0,
+              comments: Array.isArray(p.comments) ? p.comments.length : 0,
+              shares: p.shares || 0,
+              postedBy: p.postedBy,
+              postedById: p.postedById || null,
+              postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+              commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
+            };
+          }
+        });
+        setJobPostsMap(map);
+      })
+      .catch((err) => console.error("Error loading job posts:", err));
+  }, []);
 
   const [show, setShow] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
@@ -151,22 +143,63 @@ function Job() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
-    const newPost = {
-      _id: String(jobs.length + 1),
-      ...postFormData,
-      postedBy: localStorage.getItem("name") || "Alumni User",
-      postedDate: "Just now",
+    // Create job on backend then create a Post
+    fetch("http://127.0.0.1:5000/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(postFormData),
+    })
+      .then((res) => res.json())
+      .then(async (savedJob) => {
+        const postRes = await fetch("http://127.0.0.1:5000/api/posts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            heading: savedJob.title || savedJob.title,
+            description: savedJob.description,
+            postType: "job",
+            referenceId: savedJob._id,
+            postedById: localStorage.getItem('userId') || undefined,
+          }),
+        });
+
+        const newPost = await postRes.json();
+
+        const displayJob = {
+          _id: savedJob._id,
+          title: newPost.heading || postFormData.title,
+          description: newPost.description,
+          company: postFormData.company,
+          location: postFormData.location,
+          type: postFormData.type,
+          postedBy: newPost.postedBy || (localStorage.getItem("name") || "Alumni User"),
+          postedDate: new Date(newPost.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          views: 0,
+          commentsList: []
+  };
+
+  setJobs([displayJob, ...jobs]);
+  // Map the new job to its post for engagements and deletion
+  setJobPostsMap(prev => ({
+    ...prev,
+    [savedJob._id]: {
+      postId: newPost._id,
       likes: 0,
       comments: 0,
       shares: 0,
-      views: 0,
+      postedBy: newPost.postedBy || (localStorage.getItem('name') || 'User'),
+      postedDate: new Date(newPost.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       commentsList: []
-    };
+    }
+  }));
+  alert("Job posted successfully!");
 
-    setJobs([newPost, ...jobs]);
-    alert("Job posted successfully!");
-    handleClose();
+  handleClose();
+      })
+      .catch((err) => { console.error(err); alert("Failed to post job"); });
   };
 
   const toggleReadMore = (jobId) => {
@@ -176,10 +209,19 @@ function Job() {
     }));
   };
 
-  const handleLike = (jobId) => {
-    setJobs(jobs.map(job => 
-      job._id === jobId ? { ...job, likes: job.likes + 1 } : job
-    ));
+  const handleLike = async (jobId) => {
+    try {
+      const postInfo = jobPostsMap[jobId];
+      if (!postInfo) return;
+      const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId })
+      });
+      const data = await res.json();
+      setJobPostsMap({ ...jobPostsMap, [jobId]: { ...postInfo, likes: data.likes } });
+    } catch (e) { console.error(e); }
   };
 
   const handleComment = (jobId) => {
@@ -194,38 +236,63 @@ function Job() {
     setSelectedJobForComment(null);
   };
 
-  const handleSubmitComment = (e) => {
+  const handleSubmitComment = async (e) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
-
-    const newComment = {
-      id: selectedJobForComment.commentsList ? selectedJobForComment.commentsList.length + 1 : 1,
-      author: localStorage.getItem("name") || "Anonymous User",
-      text: commentText,
-      timestamp: "Just now"
-    };
-
-    setJobs(jobs.map(job => {
-      if (job._id === selectedJobForComment._id) {
-        const updatedCommentsList = job.commentsList ? [...job.commentsList, newComment] : [newComment];
-        return {
-          ...job,
-          commentsList: updatedCommentsList,
-          comments: updatedCommentsList.length
-        };
-      }
-      return job;
-    }));
-
-    setCommentText("");
-    alert("Comment posted successfully!");
+    if (!commentText.trim() || !selectedJobForComment) return;
+    try {
+      const postInfo = jobPostsMap[selectedJobForComment._id];
+      if (!postInfo) return;
+      const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/comment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, text: commentText })
+      });
+      const comments = await res.json();
+      setJobPostsMap({ ...jobPostsMap, [selectedJobForComment._id]: { ...postInfo, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } });
+      setCommentText('');
+      alert('Comment posted successfully!');
+    } catch (e) { console.error(e); }
   };
 
-  const handleShare = (jobId) => {
-    setJobs(jobs.map(job => 
-      job._id === jobId ? { ...job, shares: job.shares + 1 } : job
-    ));
-    alert("Post shared!");
+  const handleShare = async (jobId) => {
+    try {
+      const postInfo = jobPostsMap[jobId];
+      if (!postInfo) return;
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/share`, { method: 'POST' });
+      const data = await res.json();
+      setJobPostsMap({ ...jobPostsMap, [jobId]: { ...postInfo, shares: data.shares } });
+      alert('Post shared!');
+    } catch (e) { console.error(e); }
+  };
+
+  const handleDelete = async (job) => {
+    // Only allow deletion if current user is the author
+    const authorId = (jobPostsMap[job._id]?.postedById) || null;
+    const currentUserId = localStorage.getItem('userId') || '';
+    if (authorId && authorId !== currentUserId) {
+      alert('You can only delete your own posts.');
+      return;
+    }
+    if (!window.confirm('Delete this job post? This will remove both the job and its post.')) return;
+    try {
+      // Delete the underlying job
+      try { await fetch(`http://127.0.0.1:5000/api/jobs/${job._id}`, { method: 'DELETE' }); } catch (_) {}
+      // Delete associated post if present
+      const postInfo = jobPostsMap[job._id];
+      if (postInfo?.postId) {
+        try { await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}`, { method: 'DELETE' }); } catch (_) {}
+      }
+      // Update UI
+      setJobs(prev => prev.filter(j => j._id !== job._id));
+      const newMap = { ...jobPostsMap };
+      delete newMap[job._id];
+      setJobPostsMap(newMap);
+      alert('Job post deleted');
+    } catch (e) {
+      console.error(e);
+      alert('Failed to delete job post');
+    }
   };
 
   const truncateText = (text, maxLength) => {
@@ -236,9 +303,9 @@ function Job() {
   // Filter and search jobs
   const filteredJobs = jobs.filter(job => {
     const matchesSearch =
-      job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      job.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      job.description.toLowerCase().includes(searchTerm.toLowerCase());
+      (job.title || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (job.company || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (job.description || "").toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType ? job.type === filterType : true;
     const matchesLocation = filterLocation ? job.location === filterLocation : true;
     return matchesSearch && matchesType && matchesLocation;
@@ -428,8 +495,8 @@ function Job() {
                     {job.postedBy.charAt(0)}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>{job.postedBy}</div>
-                    <div style={{ fontSize: "13px", color: "#999" }}>{job.postedDate}</div>
+                    <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>{(jobPostsMap[job._id]?.postedBy) || job.postedBy || "User"}</div>
+                    <div style={{ fontSize: "13px", color: "#999" }}>{(jobPostsMap[job._id]?.postedDate) || job.postedDate}</div>
                   </div>
                 </div>
               </div>
@@ -545,11 +612,11 @@ function Job() {
                 padding: "0 5px"
               }}>
                 <span style={{ fontWeight: "500" }}>
-                  <span style={{ color: "#008080", fontWeight: "600" }}>{job.likes}</span> likes
+                  <span style={{ color: "#008080", fontWeight: "600" }}>{(jobPostsMap[job._id]?.likes) ?? 0}</span> likes
                 </span>
                 <span style={{ fontWeight: "500" }}>
-                  <span style={{ color: "#008080", fontWeight: "600" }}>{job.comments}</span> comments • 
-                  <span style={{ color: "#008080", fontWeight: "600" }}> {job.shares}</span> shares • 
+                  <span style={{ color: "#008080", fontWeight: "600" }}>{(jobPostsMap[job._id]?.comments) ?? 0}</span> comments • 
+                  <span style={{ color: "#008080", fontWeight: "600" }}> {(jobPostsMap[job._id]?.shares) ?? 0}</span> shares • 
                   <span style={{ color: "#008080", fontWeight: "600" }}> {job.views}</span> views
                 </span>
               </div>
@@ -648,6 +715,21 @@ function Job() {
                 >
                   <FaShare /> Share
                 </Button>
+                {(((jobPostsMap[job._id]?.postedById) || null) === (localStorage.getItem('userId') || '')) && (
+                  <Button
+                    variant="outline-danger"
+                    style={{
+                      fontSize: "14px",
+                      fontWeight: "600",
+                      padding: "10px 20px",
+                      borderRadius: "8px",
+                      flex: 1
+                    }}
+                    onClick={() => handleDelete(job)}
+                  >
+                    Delete
+                  </Button>
+                )}
               </div>
             </Card.Body>
           </Card>
