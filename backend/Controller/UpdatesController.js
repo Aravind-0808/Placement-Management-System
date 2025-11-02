@@ -1,10 +1,12 @@
 const express = require("express");
 const Event = require("../Model/UpdatesModel");
+const { authenticate, requireRoles } = require("../Middleware/roleAuth");
 
 const router = express.Router();
 
 // ➤ CREATE Event (POST)
-router.post("/", async (req, res) => {
+// Only admins or superadmin can create updates (alumni should use posts)
+router.post("/", authenticate, requireRoles(["admin", "superadmin",'alumni']), async (req, res) => {
   try {
     const { heading, description } = req.body;
     if (!heading || !description ) {
@@ -23,6 +25,7 @@ router.post("/", async (req, res) => {
 });
 
 // ➤ GET All Events (GET)
+// Public read
 router.get("/", async (req, res) => {
   try {
     const events = await Event.find().sort({ createdAt: -1 });
@@ -44,7 +47,8 @@ router.get("/:id", async (req, res) => {
 });
 
 // ➤ UPDATE Event (PUT)
-router.put("/:id", async (req, res) => {
+// Only admins or superadmin can update
+router.put("/:id", authenticate, requireRoles(["admin", "superadmin"]), async (req, res) => {
   try {
     const { heading, description } = req.body;
 
@@ -64,7 +68,8 @@ router.put("/:id", async (req, res) => {
 });
 
 // ➤ DELETE Event (DELETE)
-router.delete("/:id", async (req, res) => {
+// Only admins or superadmin can delete
+router.delete("/:id", authenticate, requireRoles(["admin", "superadmin"]), async (req, res) => {
   try {
     const deletedEvent = await Event.findByIdAndDelete(req.params.id);
     if (!deletedEvent)

@@ -1,5 +1,5 @@
 import NavBar from "../../Components/Shared/Navbar";
-import AdminSidebar from "../../Components/SuperAdmin/AdminSidebar";
+import SuperAdminSidebar from "../../Components/SuperAdmin/Sidebar";
 import UpdatesTable from "../../Components/SuperAdmin/UpdatesTable";
 function SuperAdminUpdatespage() {
   return (
@@ -10,7 +10,7 @@ function SuperAdminUpdatespage() {
       {/* Main Content Section */}
       <div className="d-flex flex-grow-1">
         {/* Sidebar */}
-        <AdminSidebar />
+        <SuperAdminSidebar />
 
         {/* Page Content */}
         <div className="flex-grow-1 p-3">

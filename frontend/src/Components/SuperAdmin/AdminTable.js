@@ -26,7 +26,13 @@ const AdminTable = () => {
 
     // Fetch colleges and admins from API
     useEffect(() => {
-        fetch("http://127.0.0.1:5000/api/colleges")
+        const token = localStorage.getItem("token");
+        fetch("http://127.0.0.1:5000/api/colleges", {
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+            }
+        })
             .then((response) => response.json())
             .then((data) => {
                 setColleges(Array.isArray(data.colleges) ? data.colleges : []);
@@ -67,9 +73,11 @@ const AdminTable = () => {
         };
 
         try {
+            const token = localStorage.getItem("token");
             const response = await fetch("http://127.0.0.1:5000/api/colleges", {
                 method: "POST",
                 headers: {
+                    "Authorization": `Bearer ${token}`,
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify(collegeData),
@@ -94,7 +102,14 @@ const AdminTable = () => {
     // Handle delete college and admin
     const handleDelete = (collegeId, adminId) => {
         if (window.confirm("Are you sure you want to delete this college and its admin? This action cannot be undone.")) {
-            fetch(`http://127.0.0.1:5000/api/colleges/${collegeId}`, { method: "DELETE" })
+            const token = localStorage.getItem("token");
+            fetch(`http://127.0.0.1:5000/api/colleges/${collegeId}`, { 
+                method: "DELETE",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            })
                 .then(() => {
                     setColleges(colleges.filter(college => college._id !== collegeId));
                     alert("College and admin deleted successfully");

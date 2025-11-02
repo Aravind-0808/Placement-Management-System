@@ -16,7 +16,6 @@ const StudentList = () => {
         address: "",
         phone: "",
         email: "",
-        college: "",
         degree: "",
         batch: "",
         role: "student", // Always student when admin creates
@@ -24,6 +23,17 @@ const StudentList = () => {
         workExperience: "",
         password: "" // for API
     });
+
+    // Helper: safely parse JWT payload to extract collegeId
+    const parseJwt = (token) => {
+        try {
+            const payload = token.split('.')[1];
+            const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+            return JSON.parse(decodeURIComponent(escape(decoded)));
+        } catch (e) {
+            return null;
+        }
+    };
 
     useEffect(() => {
         fetchBatches();
@@ -37,7 +47,13 @@ const StudentList = () => {
 
     const fetchBatches = async () => {
         try {
-            const response = await fetch("http://127.0.0.1:5000/api/batches");
+            const token = localStorage.getItem("token");
+            const response = await fetch("http://127.0.0.1:5000/api/batches", {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            });
             const data = await response.json();
             setBatches(data.batches || []);
         } catch (error) {
@@ -47,9 +63,39 @@ const StudentList = () => {
 
     const fetchStudents = async () => {
         try {
-            const response = await fetch("http://127.0.0.1:5000/api/users");
+            const token = localStorage.getItem("token");
+            const response = await fetch("http://127.0.0.1:5000/api/users", {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            });
             const data = await response.json();
             let users = data.users || [];
+            // Restrict to students/alumni in admin's college only
+            const adminCollegeIdFromToken = token ? (parseJwt(token) && parseJwt(token).collegeId) : null;
+            const adminCollegeNameFallback = localStorage.getItem('college') || null;
+            const normalizeCollegeId = (val) => {
+                if (!val) return null;
+                // if object with _id
+                if (typeof val === 'object') return String(val._id || val);
+                return String(val);
+            };
+
+            users = users.filter(u => (u.role === 'student' || u.role === 'alumni'))
+                .filter(u => {
+                    // prefer collegeId comparison when available
+                    if (adminCollegeIdFromToken) {
+                        const userCollegeId = normalizeCollegeId(u.collegeId);
+                        return userCollegeId && userCollegeId === String(adminCollegeIdFromToken);
+                    }
+                    // fallback to profile.college string comparison
+                    if (adminCollegeNameFallback) {
+                        return u.profile && u.profile.college && u.profile.college === adminCollegeNameFallback;
+                    }
+                    // if no admin college info, don't filter
+                    return true;
+                });
             // Filter to students and alumni
             users = users.filter(u => u.role === 'student' || u.role === 'alumni');
             // Auto promote based on batch
@@ -71,9 +117,13 @@ const StudentList = () => {
 
     const updateRole = async (id, role) => {
         try {
+            const token = localStorage.getItem("token");
             await fetch(`http://127.0.0.1:5000/api/users/${id}`, {
                 method: "PUT",
-                headers: { "Content-Type": "application/json" },
+                headers: { 
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json" 
+                },
                 body: JSON.stringify({ role }),
             });
         } catch (error) {
@@ -92,6 +142,7 @@ const StudentList = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
+            const token = localStorage.getItem("token");
             const url = editingStudent
                 ? `http://127.0.0.1:5000/api/users/${editingStudent._id}`
                 : "http://127.0.0.1:5000/api/users";
@@ -105,10 +156,19 @@ const StudentList = () => {
                 // For edit, don't send password
                 delete dataToSend.password;
             }
+            // If admin is creating a new student, attach admin's collegeId so student belongs to same college
+            if (!editingStudent) {
+                const adminToken = localStorage.getItem('token');
+                const adminCollegeIdFromToken = adminToken ? (parseJwt(adminToken) && parseJwt(adminToken).collegeId) : null;
+                if (adminCollegeIdFromToken) dataToSend.collegeId = adminCollegeIdFromToken;
+            }
 
             const response = await fetch(url, {
                 method,
-                headers: { "Content-Type": "application/json" },
+                headers: { 
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json" 
+                },
                 body: JSON.stringify(dataToSend),
             });
 
@@ -123,7 +183,6 @@ const StudentList = () => {
                     address: "",
                     phone: "",
                     email: "",
-                    college: "",
                     degree: "",
                     batch: "",
                     role: "student",
@@ -150,7 +209,6 @@ const StudentList = () => {
             address: student.profile ? student.profile.address : '',
             phone: student.profile ? student.profile.phone : '',
             email: student.email,
-            college: student.profile ? student.profile.college : '',
             degree: student.profile ? student.profile.degree : '',
             batch: student.profile ? student.profile.batch : '',
             role: student.role,
@@ -166,8 +224,13 @@ const StudentList = () => {
     const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this student?")) {
             try {
+                const token = localStorage.getItem("token");
                 const response = await fetch(`http://127.0.0.1:5000/api/users/${id}`, {
                     method: "DELETE",
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    }
                 });
                 if (response.ok) {
                     fetchStudents();
@@ -190,7 +253,6 @@ const StudentList = () => {
             address: "",
             phone: "",
             email: "",
-            college: "",
             degree: "",
             batch: "",
             role: "student", // Always student
@@ -409,32 +471,16 @@ const StudentList = () => {
                                 required
                             />
                         </Form.Group>
-                        <Row>
-                            <Col md={6}>
-                                <Form.Group className="mb-3">
-                                    <Form.Label>Current College Name</Form.Label>
-                                    <Form.Control
-                                        type="text"
-                                        name="college"
-                                        value={formData.college}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
-                            </Col>
-                            <Col md={6}>
-                                <Form.Group className="mb-3">
-                                    <Form.Label>Degree</Form.Label>
-                                    <Form.Control
-                                        type="text"
-                                        name="degree"
-                                        value={formData.degree}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
-                            </Col>
-                        </Row>
+                        <Form.Group className="mb-3">
+                            <Form.Label>Degree</Form.Label>
+                            <Form.Control
+                                type="text"
+                                name="degree"
+                                value={formData.degree}
+                                onChange={handleChange}
+                                required
+                            />
+                        </Form.Group>
                         <Form.Group className="mb-3">
                             <Form.Label>Batch</Form.Label>
                             <Form.Control

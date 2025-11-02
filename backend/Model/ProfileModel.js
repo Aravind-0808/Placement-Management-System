@@ -10,7 +10,11 @@ const profileSchema = new mongoose.Schema({
   college: { type: String },
   degree: { type: String },
   batch: { type: String },
-  workExperience: { type: String }, // For alumni
+  // Alumni job profile fields
+  currentJobTitle: { type: String },
+  currentCompany: { type: String },
+  yearsOfExperience: { type: Number },
+  jobDescription: { type: String },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
 }, {

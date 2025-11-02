@@ -8,13 +8,24 @@ const SuperAdminJobTable = () => {
 
     // Fetch jobs from API
     useEffect(() => {
+        const token = localStorage.getItem("token");
         // Fetch from posts API with postType=job to get engagement data
-        fetch("http://127.0.0.1:5000/api/posts?postType=job")
+        fetch("http://127.0.0.1:5000/api/posts?postType=job", {
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+            }
+        })
             .then((response) => response.json())
             .then((data) => {
                 const jobPosts = Array.isArray(data) ? data : [];
                 // Also fetch original job data to get title, description, etc.
-                return fetch("http://127.0.0.1:5000/api/jobs")
+                return fetch("http://127.0.0.1:5000/api/jobs", {
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    }
+                })
                     .then((res) => res.json())
                     .then((jobsData) => {
                         const jobsMap = {};
@@ -36,7 +47,14 @@ const SuperAdminJobTable = () => {
     // Handle delete job
     const handleDelete = (id) => {
         if (window.confirm("Are you sure you want to delete this job post?")) {
-            fetch(`http://127.0.0.1:5000/api/posts/${id}`, { method: "DELETE" })
+            const token = localStorage.getItem("token");
+            fetch(`http://127.0.0.1:5000/api/posts/${id}`, { 
+                method: "DELETE",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            })
                 .then(() => {
                     setJobs(jobs.filter(job => job._id !== id));
                     alert("Job post deleted successfully");
@@ -83,6 +101,7 @@ const SuperAdminJobTable = () => {
                     <tr>
                         <th>Job ID</th>
                         <th>Title</th>
+                        <th>College</th>
                         <th>Description</th>
                         <th>Eligibility</th>
                         <th>Location</th>
@@ -97,8 +116,9 @@ const SuperAdminJobTable = () => {
                     {filteredJobs.length > 0 ? (
                         filteredJobs.map((job, index) => (
                             <tr key={index}>
-                                <td style={{maxWidth:"150px"}} className="text-center">{job._id}</td>
+                                <td style={{maxWidth:"250px"}} className="text-center">{job._id}</td>
                                 <td className="text-center">{job.title || "N/A"}</td>
+                                <td className="text-center">{job.collegeId?.name || 'N/A'}</td>
                                 <td style={{maxWidth:"300px"}} className="text-center">{job.description || "N/A"}</td>
                                 <td style={{maxWidth:"300px"}} className="text-center">{job.eligibility || "N/A"}</td>
                                 <td className="text-center">{job.location || "N/A"}</td>
@@ -123,7 +143,7 @@ const SuperAdminJobTable = () => {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan="10" className="text-center text-danger">
+                            <td colSpan="11" className="text-center text-danger">
                                 No jobs found
                             </td>
                         </tr>

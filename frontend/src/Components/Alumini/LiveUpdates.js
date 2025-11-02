@@ -2,6 +2,7 @@ import React from "react";
 import { Container, Card, Button, Modal, Form } from "react-bootstrap";
 import { AiFillNotification } from "react-icons/ai";
 import { FaThumbsUp, FaComment, FaShare, FaBell } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { useEffect, useState } from "react";
 
@@ -36,6 +37,7 @@ const customStyles = `
 `;
 
 function LiveUpdates() {
+  const navigate = useNavigate();
   const [updates, setUpdates] = useState([]);
   const [expandedPosts, setExpandedPosts] = useState({});
   const [show, setShow] = useState(false);
@@ -50,7 +52,19 @@ function LiveUpdates() {
 
   useEffect(() => {
     // Load only update posts from Post API
-    fetch("http://127.0.0.1:5000/api/posts?postType=update")
+    const token = localStorage.getItem("token");
+    const collegeId = localStorage.getItem('college');
+    const params = new URLSearchParams({ postType: 'update' });
+    if (collegeId) {
+      params.append('collegeId', collegeId);
+    }
+    
+    fetch(`http://127.0.0.1:5000/api/posts?${params.toString()}`, {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((response) => response.json())
       .then((data) => {
         const posts = (Array.isArray(data) ? data : []).map((p) => ({
@@ -65,7 +79,7 @@ function LiveUpdates() {
           shares: p.shares || 0,
           views: 0,
           postedBy: p.postedBy || 'User',
-          postedById: p.postedById || null,
+          postedById: p.postedById ? p.postedById.toString() : null,
           postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
         }));
@@ -82,16 +96,28 @@ function LiveUpdates() {
   };
 
   const handleLike = async (updateId) => {
-    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/like`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId })
       });
       const data = await res.json();
+      if (!res.ok) {
+        alert('Error: ' + (data.error || 'Failed to like post'));
+        return;
+      }
       setUpdates(updates.map(u => u.id === updateId ? { ...u, likes: data.likes } : u));
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); alert('Failed to like post'); }
   };
 
   const handleComment = (updateId) => {
@@ -109,41 +135,125 @@ function LiveUpdates() {
   const handleSubmitComment = async (e) => {
     e.preventDefault();
     if (!commentText.trim() || !selectedUpdateForComment) return;
-    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${selectedUpdateForComment.id}/comment`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId, text: commentText })
       });
+      
+      if (!res.ok) {
+        const errorData = await res.json();
+        alert('Error: ' + (errorData.error || 'Failed to add comment'));
+        return;
+      }
+      
       const comments = await res.json();
-      setUpdates(updates.map(u => u.id === selectedUpdateForComment.id ? { ...u, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } : u));
+      
+      // Update the updates list with new comments
+      const updatedUpdates = updates.map(u => {
+        if (u.id === selectedUpdateForComment.id) {
+          return {
+            ...u,
+            comments: comments.length,
+            commentsList: comments.map((c, idx) => ({
+              id: idx + 1,
+                author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? 'User' : 'User'),
+              text: c.text,
+              timestamp: new Date(c.createdAt).toLocaleString()
+            }))
+          };
+        }
+        return u;
+      });
+      
+      setUpdates(updatedUpdates);
+      
+      // Update the selected update for immediate display in modal
+      setSelectedUpdateForComment(prev => ({
+        ...prev,
+        comments: comments.length,
+        commentsList: comments.map((c, idx) => ({
+          id: idx + 1,
+          author: c.userId?.name || c.userId || 'User',
+          text: c.text,
+          timestamp: new Date(c.createdAt).toLocaleString()
+        }))
+      }));
+      
       setCommentText('');
       alert('Comment posted successfully!');
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); alert('Failed to add comment'); }
   };
 
   const handleShare = async (updateId) => {
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/share`, { method: 'POST' });
+      const token = localStorage.getItem("token");
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/share`, {
+        method: 'POST',
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
+        body: JSON.stringify({ userId })
+      });
       const data = await res.json();
+      if (!res.ok) {
+        alert('Error: ' + (data.error || 'Failed to share post'));
+        return;
+      }
       setUpdates(updates.map(u => u.id === updateId ? { ...u, shares: data.shares } : u));
       alert('Update shared!');
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); alert('Failed to share post'); }
   };
 
   const handleDelete = async (update) => {
-    const currentUserId = localStorage.getItem('userId') || '';
+    const currentUserId = localStorage.getItem('id') || localStorage.getItem('userId') || '';
     if (update.postedById && update.postedById !== currentUserId) {
       alert('You can only delete your own posts.');
       return;
     }
     if (!window.confirm('Delete this update post?')) return;
     try {
+      const token = localStorage.getItem("token");
       if (update.referenceId) {
-        try { await fetch(`http://127.0.0.1:5000/api/updates/${update.referenceId}`, { method: 'DELETE' }); } catch (_) {}
+        try { 
+          await fetch(`http://127.0.0.1:5000/api/updates/${update.referenceId}`, { 
+            method: 'DELETE',
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          }); 
+        } catch (_) {}
       }
-      await fetch(`http://127.0.0.1:5000/api/posts/${update.id}`, { method: 'DELETE' });
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${update.id}`, {
+        method: 'DELETE',
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
+        body: JSON.stringify({ userId: currentUserId })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert('Failed to delete: ' + (data.error || 'Unknown error'));
+        return;
+      }
       setUpdates(prev => prev.filter(u => u.id !== update.id));
       alert('Update post deleted');
     } catch (e) {
@@ -174,34 +284,54 @@ function LiveUpdates() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    
+    // Check user role - only alumni can create posts
+    const userRole = localStorage.getItem('role');
+    if (userRole !== 'alumni') {
+      alert('Only alumni can create posts.');
+      return;
+    }
+
     // Create update on backend then create a Post
+    const token = localStorage.getItem("token");
     fetch("http://127.0.0.1:5000/api/updates", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { 
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json" 
+      },
       body: JSON.stringify(updateFormData),
     })
       .then((res) => res.json())
       .then(async (savedUpdate) => {
         const postRes = await fetch("http://127.0.0.1:5000/api/posts", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json" 
+          },
           body: JSON.stringify({
             heading: savedUpdate.heading,
             description: savedUpdate.description,
             postType: "update",
-            referenceId: savedUpdate._id,
-            postedById: localStorage.getItem('userId') || undefined,
+            referenceId: savedUpdate._id
+            // collegeId and postedById are taken from JWT token automatically by backend
           }),
         });
 
         const newPost = await postRes.json();
+
+        if (!postRes.ok) {
+          alert('Failed to create post: ' + (newPost.error || 'Unknown error'));
+          return;
+        }
 
         const displayUpdate = {
           id: newPost._id,
           heading: newPost.heading,
           description: newPost.description,
           postedBy: newPost.postedBy || 'User',
-          postedById: newPost.postedById || (localStorage.getItem('userId') || null),
+          postedById: newPost.postedById || null,
           postedDate: new Date(newPost.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           likes: 0,
           comments: 0,
@@ -319,7 +449,33 @@ function LiveUpdates() {
                         <FaBell />
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>
+                        <div 
+                          style={{ 
+                            fontWeight: "600", 
+                            fontSize: "16px", 
+                            color: "#333",
+                            cursor: update.postedById ? "pointer" : "default",
+                            textDecoration: "none"
+                          }}
+                          onClick={() => {
+                            if (update.postedById) {
+                              const userId = typeof update.postedById === 'object' ? update.postedById._id : update.postedById;
+                              navigate(`/alumni/view-profile/${userId}`);
+                            }
+                          }}
+                          onMouseEnter={(e) => {
+                            if (update.postedById) {
+                              e.currentTarget.style.color = "#008080";
+                              e.currentTarget.style.textDecoration = "underline";
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (update.postedById) {
+                              e.currentTarget.style.color = "#333";
+                              e.currentTarget.style.textDecoration = "none";
+                            }
+                          }}
+                        >
                           {update.postedBy || "Placement Cell"}
                         </div>
                         <div style={{ fontSize: "13px", color: "#999" }}>
@@ -520,7 +676,8 @@ function LiveUpdates() {
           )}
         </div>
 
-        {/* Floating Add Button */}
+        {/* Floating Add Button - Only for Alumni */}
+        {localStorage.getItem('role') === 'alumni' && (
         <Button
           style={{
             position: "fixed",
@@ -554,6 +711,7 @@ function LiveUpdates() {
         >
           +
         </Button>
+        )}
 
         {/* Post Update Modal */}
         <Modal show={show} onHide={handleClose} size="lg" centered>

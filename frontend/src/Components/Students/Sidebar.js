@@ -84,8 +84,6 @@ function StudentSidebar() {
           { to: "/student/photo-gallery", icon: <FiUsers />, label: "Photos" },
           { to: "/student/live-updates", icon: <FiBell />, label: "Updates" },
           { to: "/student/feedback", icon: <FiUsers />, label: "Feedback" },
-          { to: "/student/update-profile", icon: <FiUsers />, label: "Profile" },
-          { to: "/", icon: <FiLogOut />, label: "Logout" },
         ].map((item, index) => (
           <Nav.Item key={index} style={{ padding: "8px 0" }}>
             <Link

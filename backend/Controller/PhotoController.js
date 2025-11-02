@@ -3,6 +3,7 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const Event = require("../Model/PhotoModel");
+const { authenticate, requireRoles } = require("../Middleware/roleAuth");
 
 const router = express.Router();
 
@@ -23,7 +24,8 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 // CREATE Photo (POST)
-router.post("/", upload.single("image"), async (req, res) => {
+// Alumni, admins, or superadmin can upload photos
+router.post("/", authenticate, requireRoles(["alumni", "admin", "superadmin"]), upload.single("image"), async (req, res) => {
   try {
 const { heading, description } = req.body;
 if (!heading || !description || !req.file)
@@ -40,6 +42,7 @@ res.status(201).json(newEvent);
 });
 
 // GET All Photos (GET)
+// Public read
 router.get("/", async (req, res) => {
   try {
     const events = await Event.find().sort({ createdAt: -1 });
@@ -61,7 +64,8 @@ router.get("/:id", async (req, res) => {
 });
 
 // UPDATE Photo (PUT)
-router.put("/:id", upload.single("image"), async (req, res) => {
+// Only admins or superadmin can update
+router.put("/:id", authenticate, requireRoles(["admin", "superadmin"]), upload.single("image"), async (req, res) => {
   try {
     const { heading, description } = req.body;
     let updatedData = { heading, description };
@@ -86,7 +90,8 @@ router.put("/:id", upload.single("image"), async (req, res) => {
 });
 
 // DELETE Photo (DELETE)
-router.delete("/:id", async (req, res) => {
+// Only admins or superadmin can delete
+router.delete("/:id", authenticate, requireRoles(["admin", "superadmin"]), async (req, res) => {
   try {
     const deletedEvent = await Event.findByIdAndDelete(req.params.id);
     if (!deletedEvent)

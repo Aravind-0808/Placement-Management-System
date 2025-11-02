@@ -17,7 +17,6 @@ const collegeSchema = new mongoose.Schema({
 });
 
 // Index for faster queries
-collegeSchema.index({ name: 1 });
 collegeSchema.index({ adminId: 1 });
 
 module.exports = mongoose.model("College", collegeSchema);

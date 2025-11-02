@@ -7,7 +7,13 @@ function FeedbackTable() {
     const [searchTerm, setSearchTerm] = useState("");
 
     useEffect(() => {
-        fetch("http://127.0.0.1:5000/api/feedback")
+        const token = localStorage.getItem("token");
+        fetch("http://127.0.0.1:5000/api/feedback", {
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+            }
+        })
             .then((response) => response.json())
             .then((data) => setFeedbacks(data))
             .catch((error) => console.error("Error fetching feedbacks:", error));
@@ -19,7 +25,14 @@ function FeedbackTable() {
 
     const handleDelete = (id) => {
         if (window.confirm("Are you sure you want to delete this feedback?")) {
-            fetch(`http://127.0.0.1:5000/api/feedback/${id}`, { method: "DELETE" })
+            const token = localStorage.getItem("token");
+            fetch(`http://127.0.0.1:5000/api/feedback/${id}`, { 
+                method: "DELETE",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            })
                 .then(() => setFeedbacks(feedbacks.filter((feedback) => feedback.id !== id)))
                 .then(() => window.location.reload())
                 .catch((error) => console.error("Error deleting feedback:", error));
@@ -59,6 +72,7 @@ function FeedbackTable() {
                     <tr>
                         <th>Name</th>
                         <th>Email</th>
+                        <th>College</th>
                         <th>Department</th>
                         <th>Message</th>
                         <th>Actions</th>
@@ -70,6 +84,7 @@ function FeedbackTable() {
                             <tr key={index}>
                                 <td className="text-center">{feedback.name}</td>
                                 <td className="text-center">{feedback.email}</td>
+                                <td className="text-center">{feedback.collegeId?.name || 'N/A'}</td>
                                 <td className="text-center">{feedback.department}</td>
                                 <td className="text-center">{feedback.message}</td>
                                 <td className="text-center">
@@ -86,7 +101,7 @@ function FeedbackTable() {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan="5" className="text-center text-danger">
+                            <td colSpan="6" className="text-center text-danger">
                                 No feedbacks found
                             </td>
                         </tr>

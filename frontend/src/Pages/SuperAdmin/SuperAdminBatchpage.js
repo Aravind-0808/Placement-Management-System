@@ -1,6 +1,6 @@
 import NavBar from "../../Components/Shared/Navbar";
-import AdminSidebar from "../../Components/SuperAdmin/AdminSidebar";
 import BatchTable from "../../Components/SuperAdmin/BatchTable";
+import SuperAdminSidebar from "../../Components/SuperAdmin/Sidebar";
 function SuperAdminBatchpage() {
   return (
     <div className="d-flex flex-column vh-100">
@@ -10,7 +10,7 @@ function SuperAdminBatchpage() {
       {/* Main Content Section */}
       <div className="d-flex flex-grow-1">
         {/* Sidebar */}
-        <AdminSidebar />
+        <SuperAdminSidebar />
 
         {/* Page Content */}
         <div className="flex-grow-1 p-3">

@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import ProtectedRoute from "./Components/Shared/ProtectedRoute";
 
 // Auth Pages
 import Login from "./Pages/Auth/Login";
@@ -29,12 +30,14 @@ import StudentPhotopage from "./Pages/Students/Photopage";
 import StudentLiveUpdatesPage from "./Pages/Students/LiveUpdatespage";
 import StudentFeedbackpage from "./Pages/Students/Feedbackpage";
 import StudentProfilepage from "./Pages/Students/Profilepage";
+import StudentViewProfilePage from "./Pages/Students/ViewProfilePage";
 
 // SuperAdmin Pages
 import SuperAdminDashboardPage from "./Pages/SuperAdmin/SuperAdminDashboardPage";
 import SuperAdminAdminpage from "./Pages/SuperAdmin/SuperAdminAdminpage";
 import SuperAdminBatchpage from "./Pages/SuperAdmin/SuperAdminBatchpage";
 import SuperAdminStudentpage from "./Pages/SuperAdmin/SuperAdminStudentpage";
+import SuperAdminAllUsersPage from "./Pages/SuperAdmin/SuperAdminAllUsersPage";
 import SuperAdminJobpage from "./Pages/SuperAdmin/SuperAdminJobpage";
 import SuperAdminPhotopage from "./Pages/SuperAdmin/SuperAdminPhotopage";
 import SuperAdminUpdatespage from "./Pages/SuperAdmin/SuperAdminUpdatespage";
@@ -50,40 +53,42 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/admin/register" element={<AdminRegister />} />
 
-        {/* Alumni Routes */}
-        <Route path="/alumini/dash" element={<AlumniDashboardPage />} />
-        <Route path="/alumini/apply-job" element={<AlumniJobpage />} />
-        <Route path="/alumini/photo-gallery" element={<AlumniPhotopage />} />
-        <Route path="/alumini/live-updates" element={<AlumniLiveUpdatesPage />} />
-        <Route path="/alumini/feedback" element={<AlumniFeedbackpage />} />
-        <Route path="/alumini/update-profile" element={<AlumniProfilepage />} />
+        {/* Alumni Routes - Only alumni can access */}
+        <Route path="/alumini/dash" element={<ProtectedRoute allowedRoles={['alumni']}><AlumniDashboardPage /></ProtectedRoute>} />
+        <Route path="/alumini/apply-job" element={<ProtectedRoute allowedRoles={['alumni']}><AlumniJobpage /></ProtectedRoute>} />
+        <Route path="/alumini/photo-gallery" element={<ProtectedRoute allowedRoles={['alumni']}><AlumniPhotopage /></ProtectedRoute>} />
+        <Route path="/alumini/live-updates" element={<ProtectedRoute allowedRoles={['alumni']}><AlumniLiveUpdatesPage /></ProtectedRoute>} />
+        <Route path="/alumini/feedback" element={<ProtectedRoute allowedRoles={['alumni']}><AlumniFeedbackpage /></ProtectedRoute>} />
+        <Route path="/alumini/update-profile" element={<ProtectedRoute allowedRoles={['alumni']}><AlumniProfilepage /></ProtectedRoute>} />
 
-        {/* Admin Routes */}
-        <Route path="/admin/dash" element={<AdminDashboardPage />} />
-        <Route path="/admin/batch" element={<AdminBatchpage />} />
-        <Route path="/admin/job" element={<AdminJobpage />} />
-        <Route path="/admin/photo" element={<AdminPhotopage />} />
-        <Route path="/admin/updates" element={<AdminUpdatespage />} />
-        <Route path="/admin/users" element={<AdminStudentpage />} />
-        <Route path="/admin/feedback" element={<AdminFeedbackpage />} />
+        {/* Admin Routes - Only admin can access */}
+        <Route path="/admin/dash" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboardPage /></ProtectedRoute>} />
+        <Route path="/admin/batch" element={<ProtectedRoute allowedRoles={['admin']}><AdminBatchpage /></ProtectedRoute>} />
+        <Route path="/admin/job" element={<ProtectedRoute allowedRoles={['admin']}><AdminJobpage /></ProtectedRoute>} />
+        <Route path="/admin/photo" element={<ProtectedRoute allowedRoles={['admin']}><AdminPhotopage /></ProtectedRoute>} />
+        <Route path="/admin/updates" element={<ProtectedRoute allowedRoles={['admin']}><AdminUpdatespage /></ProtectedRoute>} />
+        <Route path="/admin/users" element={<ProtectedRoute allowedRoles={['admin']}><AdminStudentpage /></ProtectedRoute>} />
+        <Route path="/admin/feedback" element={<ProtectedRoute allowedRoles={['admin']}><AdminFeedbackpage /></ProtectedRoute>} />
 
-        {/* Student Routes */}
-        <Route path="/student/dash" element={<StudentDashboardPage />} />
-        <Route path="/student/apply-job" element={<StudentApplyJobPage />} />
-        <Route path="/student/photo-gallery" element={<StudentPhotopage />} />
-        <Route path="/student/live-updates" element={<StudentLiveUpdatesPage />} />
-        <Route path="/student/feedback" element={<StudentFeedbackpage />} />
-        <Route path="/student/update-profile" element={<StudentProfilepage />} />
+        {/* Student Routes - Only student can access */}
+        <Route path="/student/dash" element={<ProtectedRoute allowedRoles={['student']}><StudentDashboardPage /></ProtectedRoute>} />
+        <Route path="/student/apply-job" element={<ProtectedRoute allowedRoles={['student']}><StudentApplyJobPage /></ProtectedRoute>} />
+        <Route path="/student/photo-gallery" element={<ProtectedRoute allowedRoles={['student']}><StudentPhotopage /></ProtectedRoute>} />
+        <Route path="/student/live-updates" element={<ProtectedRoute allowedRoles={['student']}><StudentLiveUpdatesPage /></ProtectedRoute>} />
+        <Route path="/student/feedback" element={<ProtectedRoute allowedRoles={['student']}><StudentFeedbackpage /></ProtectedRoute>} />
+        <Route path="/student/update-profile" element={<ProtectedRoute allowedRoles={['student']}><StudentProfilepage /></ProtectedRoute>} />
+        <Route path="/student/view-profile/:userId" element={<ProtectedRoute allowedRoles={['student']}><StudentViewProfilePage /></ProtectedRoute>} />
 
-        {/* SuperAdmin Routes */}
-        <Route path="/superadmin/dash" element={<SuperAdminDashboardPage />} />
-        <Route path="/superadmin/admins" element={<SuperAdminAdminpage />} />
-        <Route path="/superadmin/batch" element={<SuperAdminBatchpage />} />
-        <Route path="/superadmin/users" element={<SuperAdminStudentpage />} />
-        <Route path="/superadmin/job" element={<SuperAdminJobpage />} />
-        <Route path="/superadmin/photo" element={<SuperAdminPhotopage />} />
-        <Route path="/superadmin/updates" element={<SuperAdminUpdatespage />} />
-        <Route path="/superadmin/feedback" element={<SuperAdminFeedbackpage />} />
+        {/* SuperAdmin Routes - Only superadmin can access */}
+        <Route path="/superadmin/dash" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminDashboardPage /></ProtectedRoute>} />
+        <Route path="/superadmin/admins" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminAdminpage /></ProtectedRoute>} />
+        <Route path="/superadmin/batch" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminBatchpage /></ProtectedRoute>} />
+        <Route path="/superadmin/all-users" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminAllUsersPage /></ProtectedRoute>} />
+        <Route path="/superadmin/users" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminStudentpage /></ProtectedRoute>} />
+        <Route path="/superadmin/job" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminJobpage /></ProtectedRoute>} />
+        <Route path="/superadmin/photo" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminPhotopage /></ProtectedRoute>} />
+        <Route path="/superadmin/updates" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminUpdatespage /></ProtectedRoute>} />
+        <Route path="/superadmin/feedback" element={<ProtectedRoute allowedRoles={['superadmin']}><SuperAdminFeedbackpage /></ProtectedRoute>} />
       </Routes>
     </BrowserRouter>
   );

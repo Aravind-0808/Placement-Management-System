@@ -1,5 +1,6 @@
 const express = require("express");
 const Batch = require("../Model/BatchModel");
+const { authenticate, requireRoles, requireSameCollegeOrSuper } = require("../Middleware/roleAuth");
 
 const router = express.Router();
 
@@ -7,19 +8,28 @@ const router = express.Router();
  * @route POST /batches/
  * @desc Create a new batch
  */
-router.post("/", async (req, res) => {
+// Admins (institution) and superadmin can create batches
+router.post("/", authenticate, requireRoles(["admin", "superadmin"]), async (req, res) => {
   try {
-    const { batchName, startDate, endDate } = req.body;
+    const { batchName, startDate, endDate, collegeId } = req.body;
 
     // Validate required fields
     if (!batchName || !startDate || !endDate) {
       return res.status(400).json({ message: "All fields (batchName, startDate, endDate) are required." });
     }
 
-    // Check if batch already exists
-    const existingBatch = await Batch.findOne({ batchName });
+    let college = req.user.collegeId;
+    if (req.user.role === 'superadmin' && collegeId) {
+      college = collegeId;
+    }
+    if (!college) {
+      return res.status(400).json({ message: "College is required." });
+    }
+
+    // Check if batch already exists for this college
+    const existingBatch = await Batch.findOne({ batchName, collegeId: college });
     if (existingBatch) {
-      return res.status(400).json({ message: "Batch already exists with this name." });
+      return res.status(400).json({ message: "Batch already exists with this name for the selected college." });
     }
 
     // Create new batch
@@ -27,6 +37,7 @@ router.post("/", async (req, res) => {
       batchName,
       startDate,
       endDate,
+      collegeId: college,
     });
 
     res.status(201).json({ 
@@ -43,9 +54,22 @@ router.post("/", async (req, res) => {
  * @route GET /batches/
  * @desc Get all batches
  */
-router.get("/", async (req, res) => {
+// College-based restriction: admin, alumni, students see only their college batches
+// Superadmin sees all batches
+router.get("/", authenticate, async (req, res) => {
   try {
-    const batches = await Batch.find();
+    const filter = {};
+    
+    // Restrict to user's college for admin, alumni, and students
+    // Superadmin can see all
+    if (req.user.role === 'admin' || req.user.role === 'alumni' || req.user.role === 'student') {
+      if (!req.user.collegeId) {
+        return res.status(403).json({ error: "User must be associated with a college" });
+      }
+      filter.collegeId = req.user.collegeId;
+    }
+    
+    const batches = await Batch.find(filter).populate('collegeId', 'name');
     
     res.json({
       count: batches.length,
@@ -60,9 +84,9 @@ router.get("/", async (req, res) => {
  * @route GET /batches/:id
  * @desc Get a batch by ID
  */
-router.get("/:id", async (req, res) => {
+router.get("/:id", authenticate, requireSameCollegeOrSuper(() => null), async (req, res) => {
   try {
-    const batch = await Batch.findById(req.params.id);
+    const batch = await Batch.findById(req.params.id).populate('collegeId', 'name');
     if (!batch) {
       return res.status(404).json({ message: "Batch not found" });
     }
@@ -76,7 +100,11 @@ router.get("/:id", async (req, res) => {
  * @route PUT /batches/:id
  * @desc Update a batch
  */
-router.put("/:id", async (req, res) => {
+// Admins (institution) and superadmin can update batches
+router.put("/:id", authenticate, requireRoles(["admin", "superadmin"]), requireSameCollegeOrSuper((req) => {
+  // Get the batch's collegeId
+  return Batch.findById(req.params.id).then(batch => batch?.collegeId);
+}), async (req, res) => {
   try {
     const { batchName, startDate, endDate } = req.body;
 
@@ -101,7 +129,11 @@ router.put("/:id", async (req, res) => {
  * @route DELETE /batches/:id
  * @desc Delete a batch
  */
-router.delete("/:id", async (req, res) => {
+// Admins (institution) and superadmin can delete batches
+router.delete("/:id", authenticate, requireRoles(["admin", "superadmin"]), requireSameCollegeOrSuper((req) => {
+  // Get the batch's collegeId
+  return Batch.findById(req.params.id).then(batch => batch?.collegeId);
+}), async (req, res) => {
   try {
     const deletedBatch = await Batch.findByIdAndDelete(req.params.id);
     if (!deletedBatch) {

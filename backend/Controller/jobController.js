@@ -1,80 +1,128 @@
 const express = require("express");
-const Event = require("../Model/JobModel");
+const Job = require("../Model/JobModel");
+const { authenticate, requireRoles } = require("../Middleware/roleAuth");
 
 const router = express.Router();
 
-// ➤ CREATE Event (POST)
-router.post("/", async (req, res) => {
+/**
+ * @route POST /jobs/
+ * @desc Create a new job
+ */
+router.post("/", authenticate, async (req, res) => {
   try {
-    const { title, description, eligibility, location, type } = req.body;
-    if (!title || !description || !eligibility || !location || !type) {
-      return res
-        .status(400)
-        .json({ error: "All are required" });
+    const { title, description, company, location, type, eligibility, applyLink } = req.body;
+
+    // Validate required fields
+    if (!title || !description || !company || !location || !type || !eligibility) {
+      return res.status(400).json({ 
+        message: "All fields (title, description, company, location, type, eligibility) are required." 
+      });
     }
 
-    const newEvent = new Event({ title, description, eligibility, location, type });
-    await newEvent.save();
+    // Create new job
+    const newJob = await Job.create({
+      title,
+      description,
+      company,
+      location,
+      type,
+      eligibility,
+      applyLink: applyLink || undefined,
+      postedBy: req.user.name || "User",
+      postedById: req.user._id
+    });
 
-    res.status(201).json(newEvent);
+    res.status(201).json(newJob);
   } catch (error) {
-    res.status(500).json({ error: "Error creating event" });
+    console.error("Job Creation Error:", error);
+    res.status(500).json({ message: "Error creating job", error: error.message });
   }
 });
 
-// ➤ GET All Events (GET)
-router.get("/", async (req, res) => {
+/**
+ * @route GET /jobs/
+ * @desc Get all jobs
+ */
+router.get("/", authenticate, async (req, res) => {
   try {
-    const events = await Event.find().sort({ createdAt: -1 });
-    res.json(events);
+    const jobs = await Job.find().sort({ createdAt: -1 });
+    res.json(jobs);
   } catch (error) {
-    res.status(500).json({ error: "Error fetching events" });
+    res.status(500).json({ message: "Error fetching jobs", error: error.message });
   }
 });
 
-// ➤ GET Single Event by ID (GET)
-router.get("/:id", async (req, res) => {
+/**
+ * @route GET /jobs/:id
+ * @desc Get a job by ID
+ */
+router.get("/:id", authenticate, async (req, res) => {
   try {
-    const event = await Event.findById(req.params.id);
-    if (!event) return res.status(404).json({ error: "Event not found" });
-    res.json(event);
+    const job = await Job.findById(req.params.id);
+    if (!job) {
+      return res.status(404).json({ message: "Job not found" });
+    }
+    res.json(job);
   } catch (error) {
-    res.status(500).json({ error: "Error fetching event" });
+    res.status(500).json({ message: "Error fetching job", error: error.message });
   }
 });
 
-
-
-// ➤ UPDATE Event (PUT)
-router.put("/:id", async (req, res) => {
+/**
+ * @route PUT /jobs/:id
+ * @desc Update a job
+ */
+router.put("/:id", authenticate, async (req, res) => {
   try {
-    const { title, description, eligibility, location, type } = req.body;
+    const { title, description, company, location, type, eligibility, applyLink } = req.body;
 
-    const updatedEvent = await Event.findByIdAndUpdate(
+    const job = await Job.findById(req.params.id);
+    if (!job) {
+      return res.status(404).json({ message: "Job not found" });
+    }
+
+    // Authorization: only creator or admin/superadmin can update
+    const isOwner = String(job.postedById) === String(req.user._id);
+    const isAdminOrSuper = ['admin', 'superadmin'].includes(req.user.role);
+    if (!(isOwner || isAdminOrSuper)) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    // Update job
+    const updatedJob = await Job.findByIdAndUpdate(
       req.params.id,
-      {title, description, eligibility, location, type },
-      { new: true, runValidators: true }
+      { title, description, company, location, type, eligibility, applyLink },
+      { new: true }
     );
 
-    if (!updatedEvent)
-      return res.status(404).json({ error: "Event not found" });
-
-    res.json(updatedEvent);
+    res.json(updatedJob);
   } catch (error) {
-    res.status(500).json({ error: "Error updating event" });
+    res.status(500).json({ message: "Error updating job", error: error.message });
   }
 });
 
-// ➤ DELETE Event (DELETE)
-router.delete("/:id", async (req, res) => {
+/**
+ * @route DELETE /jobs/:id
+ * @desc Delete a job
+ */
+router.delete("/:id", authenticate, async (req, res) => {
   try {
-    const deletedEvent = await Event.findByIdAndDelete(req.params.id);
-    if (!deletedEvent)
-      return res.status(404).json({ error: "Event not found" });
+    const job = await Job.findById(req.params.id);
+    if (!job) {
+      return res.status(404).json({ message: "Job not found" });
+    }
 
-    res.json({ message: "Event deleted successfully" });
+    // Authorization: only creator or admin/superadmin can delete
+    const isOwner = String(job.postedById) === String(req.user._id);
+    const isAdminOrSuper = ['admin', 'superadmin'].includes(req.user.role);
+    if (!(isOwner || isAdminOrSuper)) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    await Job.findByIdAndDelete(req.params.id);
+    res.json({ message: "Job deleted successfully" });
   } catch (error) {
-    res.status(500).json({ error: "Error deleting event" });
+    res.status(500).json({ message: "Error deleting job", error: error.message });
   }
 });
 

@@ -7,8 +7,14 @@ function AdminImageTable() {
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
+    const token = localStorage.getItem("token");
     // Fetch from posts API with postType=photo to get engagement data
-    fetch("http://127.0.0.1:5000/api/posts?postType=photo")
+    fetch("http://127.0.0.1:5000/api/posts?postType=photo", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((response) => response.json())
       .then((data) => {
         const photoPosts = Array.isArray(data) ? data : [];
@@ -36,7 +42,14 @@ function AdminImageTable() {
 
   const handleDelete = (id) => {
     if (window.confirm("Are you sure you want to delete this photo post?")) {
-      fetch(`http://127.0.0.1:5000/api/posts/${id}`, { method: "DELETE" })
+      const token = localStorage.getItem("token");
+      fetch(`http://127.0.0.1:5000/api/posts/${id}`, { 
+        method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      })
         .then(() => {
           setImages(images.filter(img => img._id !== id));
           alert("Photo post deleted successfully");

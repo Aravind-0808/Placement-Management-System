@@ -2,6 +2,8 @@ const express = require("express");
 const User = require("../Model/UserModel");
 const Profile = require("../Model/ProfileModel");
 const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+const { authenticate, requireRoles } = require("../Middleware/roleAuth");
 
 const router = express.Router();
 
@@ -11,7 +13,7 @@ const router = express.Router();
  */
 router.post("/", async (req, res) => {
   try {
-    const { name, email, password, role, department, collegeId, rollNumber, age, dob, address, phone, degree, batch, workExperience } = req.body;
+    const { name, email, password, role, department, collegeId, rollNumber, age, dob, address, phone, degree, batch, currentJobTitle, currentCompany, yearsOfExperience, jobDescription } = req.body;
 
     // Validate role
     const validRoles = ['alumni', 'admin', 'student', 'superadmin'];
@@ -65,7 +67,10 @@ router.post("/", async (req, res) => {
         college: department, // Store college name from department
         degree,
         batch,
-        workExperience
+        currentJobTitle,
+        currentCompany,
+        yearsOfExperience,
+        jobDescription
       });
     }
 
@@ -117,6 +122,13 @@ router.post("/login", async (req, res) => {
     const userResponse = user.toObject();
     delete userResponse.password;
 
+    // Sign JWT
+    const token = jwt.sign(
+      { sub: user._id.toString(), role: user.role, collegeId: user.collegeId?.toString?.() },
+      process.env.JWT_SECRET || "dev_change_me",
+      { expiresIn: "7d" }
+    );
+
     // Role-specific welcome message
     const roleMessages = {
       alumni: "Welcome back, Alumni!",
@@ -128,6 +140,7 @@ router.post("/login", async (req, res) => {
     res.json({ 
       message: roleMessages[user.role] || "Login successful",
       user: userResponse,
+      token,
       redirectTo: `/${user.role}/dash`
     });
   } catch (error) {
@@ -141,7 +154,7 @@ router.post("/login", async (req, res) => {
  * @desc Get all users (optionally filter by role)
  * @query role - Filter by role (alumni, admin, student, superadmin)
  */
-router.get("/", async (req, res) => {
+router.get("/", authenticate, requireRoles(["admin", "superadmin"]), async (req, res) => {
   try {
     const { role } = req.query;
     
@@ -177,7 +190,7 @@ router.get("/", async (req, res) => {
  * @route GET /users/role/:role
  * @desc Get users by specific role
  */
-router.get("/role/:role", async (req, res) => {
+router.get("/role/:role", authenticate, requireRoles(["admin", "superadmin"]), async (req, res) => {
   try {
     const { role } = req.params;
     const validRoles = ['alumni', 'admin', 'student', 'superadmin'];
@@ -207,7 +220,7 @@ router.get("/role/:role", async (req, res) => {
  * @route GET /users/:id
  * @desc Get a user by ID
  */
-router.get("/:id", async (req, res) => {
+router.get("/:id", authenticate, async (req, res) => {
   try {
     const user = await User.findById(req.params.id)
       .select('-password')
@@ -215,6 +228,13 @@ router.get("/:id", async (req, res) => {
       .populate('collegeId');
     if (!user) {
       return res.status(404).json({ message: "User not found" });
+    }
+    const isSelf = String(req.user._id) === String(user._id);
+    const isSuper = req.user.role === 'superadmin';
+    const isAdminSameCollege = req.user.role === 'admin' && req.user.collegeId && user.collegeId && String(req.user.collegeId) === String(user.collegeId._id || user.collegeId);
+    const isSameCollege = req.user.collegeId && user.collegeId && String(req.user.collegeId) === String(user.collegeId._id || user.collegeId);
+    if (!(isSelf || isSuper || isAdminSameCollege || isSameCollege)) {
+      return res.status(403).json({ message: 'Forbidden' });
     }
     res.json(user);
   } catch (error) {
@@ -226,7 +246,7 @@ router.get("/:id", async (req, res) => {
  * @route PUT /users/:id
  * @desc Update a user
  */
-router.put("/:id", async (req, res) => {
+router.put("/:id", authenticate, async (req, res) => {
   try {
     const { name, email, role, department, collegeId, rollNumber, age, dob, address, phone, degree, batch, workExperience } = req.body;
 
@@ -243,12 +263,20 @@ router.put("/:id", async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
+    // Authorization: self, superadmin, or admin of same college
+    const isSelf = String(req.user._id) === String(updatedUser._id);
+    const isSuper = req.user.role === 'superadmin';
+    const isAdminSameCollege = req.user.role === 'admin' && req.user.collegeId && updatedUser.collegeId && String(req.user.collegeId) === String(updatedUser.collegeId);
+    if (!(isSelf || isSuper || isAdminSameCollege)) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
     // Update or create profile if student or alumni
     let profile = null;
     if (updatedUser.role === 'student' || updatedUser.role === 'alumni') {
       profile = await Profile.findOneAndUpdate(
         { userId: updatedUser._id },
-        { rollNumber, age, dob, address, phone, degree, batch, workExperience },
+        { rollNumber, age, dob, address, phone, degree, batch, currentJobTitle, currentCompany, yearsOfExperience, jobDescription },
         { new: true, upsert: true }
       );
     }
@@ -267,11 +295,65 @@ router.put("/:id", async (req, res) => {
 });
 
 /**
+ * @route PUT /users/:id/profile
+ * @desc Update alumni/student profile (job details for alumni)
+ */
+router.put("/:id/profile", authenticate, async (req, res) => {
+  try {
+    const { currentJobTitle, currentCompany, yearsOfExperience, jobDescription, age, phone, address } = req.body;
+
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // Only alumni/students can update their profile; or admin/superadmin within scope
+    const isSelf = String(req.user._id) === String(user._id);
+    const isSuper = req.user.role === 'superadmin';
+    const isAdminSameCollege = req.user.role === 'admin' && req.user.collegeId && user.collegeId && String(req.user.collegeId) === String(user.collegeId);
+    if (!(isSelf || isSuper || isAdminSameCollege)) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+
+    // Update profile
+    const updatedProfile = await Profile.findOneAndUpdate(
+      { userId: req.params.id },
+      {
+        currentJobTitle,
+        currentCompany,
+        yearsOfExperience,
+        jobDescription,
+        age,
+        phone,
+        address
+      },
+      { new: true, upsert: true }
+    );
+
+    res.json({
+      message: "Profile updated successfully",
+      profile: updatedProfile
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error updating profile", error: error.message });
+  }
+});
+
+/**
  * @route DELETE /users/:id
  * @desc Delete a user
  */
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", authenticate, requireRoles(["admin", "superadmin"]), async (req, res) => {
   try {
+    // If admin (not super), restrict to same college
+    if (req.user.role === 'admin') {
+      const target = await User.findById(req.params.id);
+      if (!target) return res.status(404).json({ message: 'User not found' });
+      if (!target.collegeId || String(target.collegeId) !== String(req.user.collegeId)) {
+        return res.status(403).json({ message: 'Forbidden: cross-institution delete' });
+      }
+    }
+
     const deletedUser = await User.findByIdAndDelete(req.params.id);
     if (!deletedUser) {
       return res.status(404).json({ message: "User not found" });

@@ -24,9 +24,9 @@ function PlacementHome() {
     {
       id: 1,
       icon: <FaBriefcase size={40} />,
-      title: "Apply for the Job",
+      title: "Manage Job",
       description: "Browse and apply for the latest job openings tailored for you.",
-      buttonText: "Apply Now",
+      buttonText: "Manage",
       path: "/alumini/apply-job",
     },
     {
@@ -34,7 +34,7 @@ function PlacementHome() {
       icon: <FaBell size={40} />,
       title: "Live Updates",
       description: "Stay updated with the latest announcements and notifications.",
-      buttonText: "View Updates",
+      buttonText: "Manage",
       path: "/alumini/live-updates",
     },
     {
@@ -42,7 +42,7 @@ function PlacementHome() {
       icon: <FaCamera size={40} />,
       title: "Photo Gallery",
       description: "Explore our photo gallery showcasing various events and moments.",
-      buttonText: "View Gallery",
+      buttonText: "Manage",
       path: "/alumini/photo-gallery",
     },
     {

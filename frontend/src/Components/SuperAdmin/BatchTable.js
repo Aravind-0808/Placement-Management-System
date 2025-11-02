@@ -5,16 +5,40 @@ import "../../App.css";
 
 function SuperAdminBatchTable() {
   const [batches, setBatches] = useState([]);
+  const [colleges, setColleges] = useState([]);
   const [showModal, setShowModal] = useState(false);
-  const [newBatch, setNewBatch] = useState({ batchName: "", startDate: "", endDate: "" });
+  const [newBatch, setNewBatch] = useState({ batchName: "", startDate: "", endDate: "", collegeId: "" });
 
   useEffect(() => {
     fetchBatches();
+    fetchColleges();
   }, []);
+
+  const fetchColleges = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch("http://127.0.0.1:5000/api/colleges", {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
+      const data = await response.json();
+      setColleges(data.colleges || []);
+    } catch (error) {
+      console.error("Error fetching colleges:", error);
+    }
+  };
 
   const fetchBatches = async () => {
     try {
-      const response = await fetch("http://127.0.0.1:5000/api/batches");
+      const token = localStorage.getItem("token");
+      const response = await fetch("http://127.0.0.1:5000/api/batches", {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
       const data = await response.json();
       setBatches(data.batches || []);
     } catch (error) {
@@ -23,15 +47,19 @@ function SuperAdminBatchTable() {
   };
 
   const handleAddBatch = async () => {
-    if (newBatch.batchName && newBatch.startDate && newBatch.endDate) {
+    if (newBatch.batchName && newBatch.startDate && newBatch.endDate && newBatch.collegeId) {
       try {
+        const token = localStorage.getItem("token");
         const response = await fetch("http://127.0.0.1:5000/api/batches", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json" 
+          },
           body: JSON.stringify(newBatch),
         });
         if (response.ok) {
-          setNewBatch({ batchName: "", startDate: "", endDate: "" });
+          setNewBatch({ batchName: "", startDate: "", endDate: "", collegeId: "" });
           setShowModal(false);
           fetchBatches();
         } else {
@@ -48,8 +76,13 @@ function SuperAdminBatchTable() {
   const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this batch?")) {
       try {
+        const token = localStorage.getItem("token");
         const response = await fetch(`http://127.0.0.1:5000/api/batches/${id}`, {
           method: "DELETE",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          }
         });
         if (response.ok) {
           fetchBatches();
@@ -64,7 +97,7 @@ function SuperAdminBatchTable() {
   };
 
   const handleAdd = () => {
-    setNewBatch({ batchName: "", startDate: "", endDate: "" });
+    setNewBatch({ batchName: "", startDate: "", endDate: "", collegeId: "" });
     setShowModal(true);
   };
 
@@ -104,6 +137,7 @@ function SuperAdminBatchTable() {
         >
           <tr>
             <th>Batch Name</th>
+            <th>College</th>
             <th>Start Date</th>
             <th>End Date</th>
             <th>Actions</th>
@@ -114,6 +148,7 @@ function SuperAdminBatchTable() {
             batches.map((batch) => (
               <tr key={batch._id}>
                 <td className="text-center">{batch.batchName}</td>
+                <td className="text-center">{batch.collegeId?.name || 'N/A'}</td>
                 <td className="text-center">
                   {new Date(batch.startDate).toLocaleDateString()}
                 </td>
@@ -137,7 +172,7 @@ function SuperAdminBatchTable() {
             ))
           ) : (
             <tr>
-              <td colSpan="4" className="text-center text-danger">
+              <td colSpan="5" className="text-center text-danger">
                 No batches found
               </td>
             </tr>
@@ -151,6 +186,23 @@ function SuperAdminBatchTable() {
         </Modal.Header>
         <Modal.Body>
           <Form>
+            <Form.Group className="mb-3">
+              <Form.Label>College</Form.Label>
+              <Form.Control
+                as="select"
+                value={newBatch.collegeId}
+                onChange={(e) =>
+                  setNewBatch({ ...newBatch, collegeId: e.target.value })
+                }
+              >
+                <option value="">Select College</option>
+                {colleges.map((college) => (
+                  <option key={college._id} value={college._id}>
+                    {college.name}
+                  </option>
+                ))}
+              </Form.Control>
+            </Form.Group>
             <Form.Group className="mb-3">
               <Form.Label>Batch Name</Form.Label>
               <Form.Control

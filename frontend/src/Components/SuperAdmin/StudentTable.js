@@ -37,7 +37,13 @@ const SuperAdminStudentList = () => {
 
     const fetchBatches = async () => {
         try {
-            const response = await fetch("http://127.0.0.1:5000/api/batches");
+            const token = localStorage.getItem("token");
+            const response = await fetch("http://127.0.0.1:5000/api/batches", {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            });
             const data = await response.json();
             setBatches(data.batches || []);
         } catch (error) {
@@ -47,7 +53,13 @@ const SuperAdminStudentList = () => {
 
     const fetchStudents = async () => {
         try {
-            const response = await fetch("http://127.0.0.1:5000/api/users");
+            const token = localStorage.getItem("token");
+            const response = await fetch("http://127.0.0.1:5000/api/users", {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            });
             const data = await response.json();
             let users = data.users || [];
             users = users.filter(u => u.role === 'student' || u.role === 'alumni');
@@ -68,9 +80,13 @@ const SuperAdminStudentList = () => {
 
     const updateRole = async (id, role) => {
         try {
+            const token = localStorage.getItem("token");
             await fetch(`http://127.0.0.1:5000/api/users/${id}`, {
                 method: "PUT",
-                headers: { "Content-Type": "application/json" },
+                headers: { 
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json" 
+                },
                 body: JSON.stringify({ role }),
             });
         } catch (error) {
@@ -87,6 +103,7 @@ const SuperAdminStudentList = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
+            const token = localStorage.getItem("token");
             const url = editingStudent
                 ? `http://127.0.0.1:5000/api/users/${editingStudent._id}`
                 : "http://127.0.0.1:5000/api/users";
@@ -101,7 +118,10 @@ const SuperAdminStudentList = () => {
 
             const response = await fetch(url, {
                 method,
-                headers: { "Content-Type": "application/json" },
+                headers: { 
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json" 
+                },
                 body: JSON.stringify(dataToSend),
             });
 
@@ -157,8 +177,13 @@ const SuperAdminStudentList = () => {
     const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this student?")) {
             try {
+                const token = localStorage.getItem("token");
                 const response = await fetch(`http://127.0.0.1:5000/api/users/${id}`, {
                     method: "DELETE",
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    }
                 });
                 if (response.ok) {
                     fetchStudents();
@@ -240,6 +265,7 @@ const SuperAdminStudentList = () => {
                         <th>Name</th>
                         <th>Roll Number</th>
                         <th>Email</th>
+                        <th>College</th>
                         <th>Batch</th>
                         <th>Role</th>
                         <th>Department</th>
@@ -253,6 +279,7 @@ const SuperAdminStudentList = () => {
                                 <td className="text-center">{student.name}</td>
                                 <td className="text-center">{student.profile ? student.profile.rollNumber : ''}</td>
                                 <td className="text-center">{student.email}</td>
+                                <td className="text-center">{student.collegeId?.name || 'N/A'}</td>
                                 <td className="text-center">{student.profile ? student.profile.batch : ''}</td>
                                 <td className="text-center">{student.role}</td>
                                 <td className="text-center">{student.department}</td>
@@ -284,7 +311,7 @@ const SuperAdminStudentList = () => {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan="7" className="text-center text-danger">
+                            <td colSpan="8" className="text-center text-danger">
                                 No users found
                             </td>
                         </tr>

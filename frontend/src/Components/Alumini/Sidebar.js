@@ -80,12 +80,10 @@ function Sidebar() {
       <Nav className="flex-column p-3 mt-3">
         {[
           { to: "/alumini/dash", icon: <FiHome />, label: "Dashboard" },
-          { to: "/alumini/apply-job", icon: <FiBriefcase />, label: "Apply Job" },
+          { to: "/alumini/Manage-job", icon: <FiBriefcase />, label: "Apply Job" },
           { to: "/alumini/photo-gallery", icon: <FiUsers />, label: "Photos" },
           { to: "/alumini/live-updates", icon: <FiBell />, label: "Updates" },
           { to: "/alumini/feedback", icon: <FiUsers />, label: "Feedback" },
-          { to: "/alumini/update-profile", icon: <FiUsers />, label: "Profile" },
-          { to: "/", icon: <FiLogOut />, label: "Logout" },
         ].map((item, index) => (
           <Nav.Item key={index} style={{ padding: "8px 0" }}>
             <Link

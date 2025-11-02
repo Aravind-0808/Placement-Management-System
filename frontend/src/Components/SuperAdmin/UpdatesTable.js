@@ -8,13 +8,24 @@ const SuperAdminUpdatesTable = () => {
 
     // Fetch updates from API
     useEffect(() => {
+        const token = localStorage.getItem("token");
         // Fetch from posts API with postType=update to get engagement data
-        fetch("http://127.0.0.1:5000/api/posts?postType=update")
+        fetch("http://127.0.0.1:5000/api/posts?postType=update", {
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+            }
+        })
             .then((response) => response.json())
             .then((data) => {
                 const updatePosts = Array.isArray(data) ? data : [];
                 // Also fetch original update data to get heading, description
-                return fetch("http://127.0.0.1:5000/api/updates")
+                return fetch("http://127.0.0.1:5000/api/updates", {
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    }
+                })
                     .then((res) => res.json())
                     .then((updateData) => {
                         const updateMap = {};
@@ -25,7 +36,8 @@ const SuperAdminUpdatesTable = () => {
                         const merged = updatePosts.map(post => ({
                             ...updateMap[post.referenceId],
                             ...post,
-                            _id: post._id // Keep post ID for deletion
+                            _id: post._id, // Keep post ID for deletion
+                            collegeId: post.collegeId
                         }));
                         setUpdates(merged);
                     });
@@ -36,7 +48,14 @@ const SuperAdminUpdatesTable = () => {
     // Handle delete update
     const handleDelete = (id) => {
         if (window.confirm("Are you sure you want to delete this update post?")) {
-            fetch(`http://127.0.0.1:5000/api/posts/${id}`, { method: "DELETE" })
+            const token = localStorage.getItem("token");
+            fetch(`http://127.0.0.1:5000/api/posts/${id}`, { 
+                method: "DELETE",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            })
                 .then(() => {
                     setUpdates(updates.filter(update => update._id !== id));
                     alert("Update post deleted successfully");
@@ -82,6 +101,7 @@ const SuperAdminUpdatesTable = () => {
                 >
                     <tr>
                         <th>Heading</th>
+                        <th>College</th>
                         <th>Description</th>
                         <th>👍 Likes</th>
                         <th>💬 Comments</th>
@@ -94,6 +114,7 @@ const SuperAdminUpdatesTable = () => {
                         filteredUpdates.map((update, index) => (
                             <tr key={index}>
                                 <td className="text-center">{update.heading || "N/A"}</td>
+                                <td className="text-center">{update.collegeId?.name || 'N/A'}</td>
                                 <td style={{maxWidth:"300px"}} className="text-center">{update.description || "N/A"}</td>
                                 <td className="text-center"><strong>{Array.isArray(update.likes) ? update.likes.length : 0}</strong></td>
                                 <td className="text-center"><strong>{Array.isArray(update.comments) ? update.comments.length : 0}</strong></td>
@@ -115,7 +136,7 @@ const SuperAdminUpdatesTable = () => {
                         ))
                     ) : (
                         <tr>
-                            <td colSpan="6" className="text-center text-danger">
+                            <td colSpan="7" className="text-center text-danger">
                                 No updates found
                             </td>
                         </tr>

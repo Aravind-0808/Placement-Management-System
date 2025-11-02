@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const dotenv = require("dotenv");
 const cors = require("cors");
 const bodyParser = require("body-parser");
+const { seedSuperAdmin } = require("./seed");
 
 dotenv.config();
 const app = express();
@@ -16,31 +17,32 @@ app.use(cors({
   // Allow both localhost and 127.0.0.1 for CRA dev server
   origin: ["http://localhost:3000", "http://127.0.0.1:3000"],
   methods: ["GET", "POST", "PUT", "DELETE"],
-  allowedHeaders: ["Content-Type"]
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 // MongoDB Connection
 mongoose
   .connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB Connected"))
+  .then(async () => {
+    console.log("✅ MongoDB Connected");
+    // Seed default superadmin
+    await seedSuperAdmin();
+  })
   .catch((err) => console.error("❌ MongoDB Connection Error:", err));
 
 // API Routes
 app.use("/api/users", require("./Controller/UserController"));
 app.use("/api/batches", require("./Controller/BatchController"));
-app.use("/api/roles", require("./Controller/RoleController"));
-app.use("/api/jobs", require("./Controller/jobController"));
-app.use("/api/list", require("./Controller/ListController"));
+app.use("/api/colleges", require("./Controller/CollegeController"));
 app.use("/api/feedback", require("./Controller/FeedbackController"));
-app.use("/api/photo", require("./Controller/PhotoController"));
+app.use("/api/posts", require("./Controller/PostController"));
+app.use("/api/jobs", require("./Controller/jobController"));
 app.use("/api/updates", require("./Controller/UpdatesController"));
-app.use("/api/Application", require("./Controller/ApplicationController"));
+app.use("/api/photo", require("./Controller/PhotoController"));
+
 // Serve uploaded files
 const path = require("path");
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
-// Posts API (unified for job/photo/update posts)
-app.use("/api/posts", require("./Controller/PostController"));
 
 // Default Route
 app.get("/", (req, res) => {

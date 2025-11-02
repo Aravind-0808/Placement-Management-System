@@ -2,6 +2,7 @@ import React from "react";
 import { Container, Card, Button, Modal, Form } from "react-bootstrap";
 import { AiFillNotification } from "react-icons/ai";
 import { FaThumbsUp, FaComment, FaShare, FaBell } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { useEffect, useState } from "react";
 
@@ -36,12 +37,20 @@ const customStyles = `
 `;
 
 function StudentsLiveUpdates() {
+  const navigate = useNavigate();
   const [updates, setUpdates] = useState([]);
   const [expandedPosts, setExpandedPosts] = useState({});
   const [updateFormData, setUpdateFormData] = useState({
     heading: "",
     description: ""
   });
+
+  // Add function to handle profile click
+  const handleProfileClick = (userId) => {
+    if (userId) {
+      navigate(`/student/view-profile/${userId}`);
+    }
+  };
   // Comment modal states
   const [showCommentModal, setShowCommentModal] = useState(false);
   const [selectedUpdateForComment, setSelectedUpdateForComment] = useState(null);
@@ -49,7 +58,13 @@ function StudentsLiveUpdates() {
 
   useEffect(() => {
     // Load update posts dynamically from backend
-    fetch("http://127.0.0.1:5000/api/posts?postType=update")
+    const token = localStorage.getItem("token");
+    fetch("http://127.0.0.1:5000/api/posts?postType=update&populate=postedBy", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((response) => response.json())
       .then((data) => {
         const posts = (Array.isArray(data) ? data : []).map((p) => ({
@@ -62,8 +77,9 @@ function StudentsLiveUpdates() {
           shares: p.shares || 0,
           views: 0,
           postedBy: p.postedBy || 'User',
+          postedById: p.postedById?._id || p.postedById || null,
           postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-          commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
+          commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId?.name || c.userId || 'User', text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
         }));
         setUpdates(posts);
       })
@@ -80,9 +96,13 @@ function StudentsLiveUpdates() {
   const handleLike = async (updateId) => {
     const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/like`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId })
       });
       const data = await res.json();
@@ -105,23 +125,80 @@ function StudentsLiveUpdates() {
   const handleSubmitComment = async (e) => {
     e.preventDefault();
     if (!commentText.trim() || !selectedUpdateForComment) return;
-    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    const userName = localStorage.getItem('name') || 'User';
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${selectedUpdateForComment.id}/comment`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId, text: commentText })
       });
+      
+      if (!res.ok) {
+        const errorData = await res.json();
+        alert('Error: ' + (errorData.error || 'Failed to add comment'));
+        return;
+      }
+      
       const comments = await res.json();
-      setUpdates(updates.map(u => u.id === selectedUpdateForComment.id ? { ...u, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } : u));
+      
+      // Update the updates list with new comments
+      const updatedUpdates = updates.map(u => {
+        if (u.id === selectedUpdateForComment.id) {
+          return {
+            ...u,
+            comments: comments.length,
+            commentsList: comments.map((c, idx) => ({
+              id: idx + 1,
+                author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? 'User' : 'User'),
+              text: c.text,
+              timestamp: new Date(c.createdAt).toLocaleString()
+            }))
+          };
+        }
+        return u;
+      });
+      
+      setUpdates(updatedUpdates);
+      
+      // Update the selected update for immediate display in modal
+      setSelectedUpdateForComment(prev => ({
+        ...prev,
+        comments: comments.length,
+        commentsList: comments.map((c, idx) => ({
+          id: idx + 1,
+          author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? 'User' : 'User'),
+          text: c.text,
+          timestamp: new Date(c.createdAt).toLocaleString()
+        }))
+      }));
+      
       setCommentText('');
       alert('Comment posted successfully!');
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      console.error(e);
+      alert('Failed to add comment');
+    }
   };
 
   const handleShare = async (updateId) => {
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/share`, { method: 'POST' });
+      const token = localStorage.getItem("token");
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${updateId}/share`, { 
+        method: 'POST',
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
       const data = await res.json();
       setUpdates(updates.map(u => u.id === updateId ? { ...u, shares: data.shares } : u));
       alert('Update shared!');
@@ -221,23 +298,68 @@ function StudentsLiveUpdates() {
                   {/* Post Header */}
                   <div style={{ marginBottom: "20px" }}>
                     <div style={{ display: "flex", alignItems: "center", marginBottom: "10px" }}>
-                      <div style={{ 
-                        width: "56px", 
-                        height: "56px", 
-                        borderRadius: "50%", 
-                        background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: "white",
-                        fontSize: "24px",
-                        marginRight: "15px",
-                        boxShadow: "0 2px 8px rgba(0,128,128,0.3)"
-                      }}>
+                      <div 
+                        style={{ 
+                          width: "56px", 
+                          height: "56px", 
+                          borderRadius: "50%", 
+                          background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: "white",
+                          fontSize: "24px",
+                          marginRight: "15px",
+                          boxShadow: "0 2px 8px rgba(0,128,128,0.3)",
+                          cursor: update.postedById ? "pointer" : "default"
+                        }}
+                        onClick={() => {
+                          if (update.postedById) {
+                            handleProfileClick(update.postedById);
+                          }
+                        }}
+                        onMouseEnter={(e) => {
+                          if (update.postedById) {
+                            e.currentTarget.style.transform = "scale(1.05)";
+                            e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,128,128,0.4)";
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (update.postedById) {
+                            e.currentTarget.style.transform = "scale(1)";
+                            e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,128,128,0.3)";
+                          }
+                        }}
+                      >
                         <FaBell />
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>
+                        <div 
+                          style={{ 
+                            fontWeight: "600", 
+                            fontSize: "16px", 
+                            color: "#333",
+                            cursor: update.postedById ? "pointer" : "default",
+                            textDecoration: "none"
+                          }}
+                          onClick={() => {
+                            if (update.postedById) {
+                              navigate(`/student/view-profile/${update.postedById}`);
+                            }
+                          }}
+                          onMouseEnter={(e) => {
+                            if (update.postedById) {
+                              e.currentTarget.style.color = "#008080";
+                              e.currentTarget.style.textDecoration = "underline";
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (update.postedById) {
+                              e.currentTarget.style.color = "#333";
+                              e.currentTarget.style.textDecoration = "none";
+                            }
+                          }}
+                        >
                           {update.postedBy || "Placement Cell"}
                         </div>
                         <div style={{ fontSize: "13px", color: "#999" }}>

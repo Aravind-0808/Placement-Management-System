@@ -14,7 +14,13 @@ function BatchTable() {
 
   const fetchBatches = async () => {
     try {
-      const response = await fetch("http://127.0.0.1:5000/api/batches");
+      const token = localStorage.getItem("token");
+      const response = await fetch("http://127.0.0.1:5000/api/batches", {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
       const data = await response.json();
       setBatches(data.batches || []);
     } catch (error) {
@@ -25,9 +31,13 @@ function BatchTable() {
   const handleAddBatch = async () => {
     if (newBatch.batchName && newBatch.startDate && newBatch.endDate) {
       try {
+        const token = localStorage.getItem("token");
         const response = await fetch("http://127.0.0.1:5000/api/batches", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json" 
+          },
           body: JSON.stringify(newBatch),
         });
         if (response.ok) {
@@ -53,8 +63,13 @@ function BatchTable() {
   const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this batch?")) {
       try {
+        const token = localStorage.getItem("token");
         const response = await fetch(`http://127.0.0.1:5000/api/batches/${id}`, {
           method: "DELETE",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          }
         });
         if (response.ok) {
           fetchBatches();

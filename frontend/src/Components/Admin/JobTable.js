@@ -8,13 +8,24 @@ const JobTable = () => {
 
     // Fetch jobs from API
     useEffect(() => {
+        const token = localStorage.getItem("token");
         // Fetch from posts API with postType=job to get engagement data
-        fetch("http://127.0.0.1:5000/api/posts?postType=job")
+        fetch("http://127.0.0.1:5000/api/posts?postType=job", {
+            headers: {
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json"
+            }
+        })
             .then((response) => response.json())
             .then((data) => {
                 const jobPosts = Array.isArray(data) ? data : [];
                 // Also fetch original job data to get title, description, etc.
-                return fetch("http://127.0.0.1:5000/api/jobs")
+                return fetch("http://127.0.0.1:5000/api/jobs", {
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    }
+                })
                     .then((res) => res.json())
                     .then((jobsData) => {
                         const jobsMap = {};
@@ -36,7 +47,14 @@ const JobTable = () => {
     // Handle delete job
     const handleDelete = (id) => {
         if (window.confirm("Are you sure you want to delete this job post?")) {
-            fetch(`http://127.0.0.1:5000/api/posts/${id}`, { method: "DELETE" })
+            const token = localStorage.getItem("token");
+            fetch(`http://127.0.0.1:5000/api/posts/${id}`, { 
+                method: "DELETE",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                }
+            })
                 .then(() => {
                     setJobs(jobs.filter(job => job._id !== id));
                     alert("Job post deleted successfully");

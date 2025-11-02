@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Container, Card, Button, Modal, Form } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { FaThumbsUp, FaComment, FaShare, FaEye } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 
 // Add custom styles
 const customStyles = `
@@ -46,13 +47,27 @@ const customStyles = `
 `;
 
 function StudentsJobPosts() {
+  const navigate = useNavigate();
   // Dynamic job posts loaded from backend
   const [jobs, setJobs] = useState([]);
-  const [jobPostsMap, setJobPostsMap] = useState({}); // referenceId (job _id) -> post info
+  const [jobPostsMap, setJobPostsMap] = useState({});
+
+  // Add function to handle profile click
+  const handleProfileClick = (userId) => {
+    if (userId) {
+      navigate(`/student/view-profile/${userId}`);
+    }
+  }; // referenceId (job _id) -> post info
 
   // Load jobs from backend on mount
   useEffect(() => {
-    fetch("http://127.0.0.1:5000/api/jobs")
+    const token = localStorage.getItem("token");
+    fetch("http://127.0.0.1:5000/api/jobs", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((res) => res.json())
       .then((data) => {
         const mapped = (Array.isArray(data) ? data : []).map((job) => ({
@@ -75,7 +90,12 @@ function StudentsJobPosts() {
       })
       .catch((err) => console.error("Error loading jobs:", err));
     // Also load Post records for jobs to enable like/comment/share
-    fetch("http://127.0.0.1:5000/api/posts?postType=job")
+    fetch("http://127.0.0.1:5000/api/posts?postType=job&populate=postedBy", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((res) => res.json())
       .then((posts) => {
         const map = {};
@@ -87,6 +107,7 @@ function StudentsJobPosts() {
               comments: Array.isArray(p.comments) ? p.comments.length : 0,
               shares: p.shares || 0,
               postedBy: p.postedBy,
+              postedById: p.postedById?._id || p.postedById || null,
               postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
               commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
             };
@@ -124,9 +145,13 @@ function StudentsJobPosts() {
       const postInfo = jobPostsMap[jobId];
       if (!postInfo) return;
       const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/like`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          "Authorization": `Bearer ${token}`
+        },
         body: JSON.stringify({ userId })
       });
       const data = await res.json();
@@ -153,13 +178,17 @@ function StudentsJobPosts() {
       const postInfo = jobPostsMap[selectedJobForComment._id];
       if (!postInfo) return;
       const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/comment`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          "Authorization": `Bearer ${token}`
+        },
         body: JSON.stringify({ userId, text: commentText })
       });
       const comments = await res.json();
-      setJobPostsMap({ ...jobPostsMap, [selectedJobForComment._id]: { ...postInfo, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } });
+  setJobPostsMap({ ...jobPostsMap, [selectedJobForComment._id]: { ...postInfo, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? 'User' : 'User'), text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } });
       setCommentText('');
       alert('Comment posted successfully!');
     } catch (e) { console.error(e); }
@@ -169,7 +198,14 @@ function StudentsJobPosts() {
     try {
       const postInfo = jobPostsMap[jobId];
       if (!postInfo) return;
-      const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/share`, { method: 'POST' });
+      const token = localStorage.getItem("token");
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/share`, { 
+        method: 'POST',
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
       const data = await res.json();
       setJobPostsMap({ ...jobPostsMap, [jobId]: { ...postInfo, shares: data.shares } });
       alert('Post shared!');
@@ -359,24 +395,73 @@ function StudentsJobPosts() {
               {/* Post Header */}
               <div style={{ marginBottom: "20px" }}>
                 <div style={{ display: "flex", alignItems: "center", marginBottom: "10px" }}>
-                  <div style={{ 
-                    width: "56px", 
-                    height: "56px", 
-                    borderRadius: "50%", 
-                    background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "white",
-                    fontWeight: "bold",
-                    fontSize: "22px",
-                    marginRight: "15px",
-                    boxShadow: "0 2px 8px rgba(0,128,128,0.3)"
-                  }}>
+                  <div 
+                    style={{ 
+                      width: "56px", 
+                      height: "56px", 
+                      borderRadius: "50%", 
+                      background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "white",
+                      fontWeight: "bold",
+                      fontSize: "22px",
+                      marginRight: "15px",
+                      boxShadow: "0 2px 8px rgba(0,128,128,0.3)",
+                      cursor: jobPostsMap[job._id]?.postedById ? "pointer" : "default"
+                    }}
+                    onClick={() => {
+                      const userId = jobPostsMap[job._id]?.postedById;
+                      if (userId) {
+                        handleProfileClick(userId);
+                      }
+                    }}
+                    onMouseEnter={(e) => {
+                      if (jobPostsMap[job._id]?.postedById) {
+                        e.currentTarget.style.transform = "scale(1.05)";
+                        e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,128,128,0.4)";
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (jobPostsMap[job._id]?.postedById) {
+                        e.currentTarget.style.transform = "scale(1)";
+                        e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,128,128,0.3)";
+                      }
+                    }}
+                  >
                     {job.postedBy.charAt(0)}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>{(jobPostsMap[job._id]?.postedBy) || job.postedBy || "User"}</div>
+                    <div 
+                      style={{ 
+                        fontWeight: "600", 
+                        fontSize: "16px", 
+                        color: "#333",
+                        cursor: jobPostsMap[job._id]?.postedById ? "pointer" : "default",
+                        textDecoration: "none"
+                      }}
+                      onClick={() => {
+                          const userId = jobPostsMap[job._id]?.postedById;
+                          if (userId) {
+                            navigate(`/student/view-profile/${userId}`);
+                        }
+                      }}
+                      onMouseEnter={(e) => {
+                        if (jobPostsMap[job._id]?.postedById) {
+                          e.currentTarget.style.color = "#008080";
+                          e.currentTarget.style.textDecoration = "underline";
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (jobPostsMap[job._id]?.postedById) {
+                          e.currentTarget.style.color = "#333";
+                          e.currentTarget.style.textDecoration = "none";
+                        }
+                      }}
+                    >
+                      {(jobPostsMap[job._id]?.postedBy) || job.postedBy || "User"}
+                    </div>
                     <div style={{ fontSize: "13px", color: "#999" }}>{(jobPostsMap[job._id]?.postedDate) || job.postedDate}</div>
                   </div>
                 </div>

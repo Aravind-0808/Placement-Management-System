@@ -16,7 +16,8 @@ const postSchema = new mongoose.Schema(
     postType: { type: String, default: "general" }, // e.g. job, photo, update
     referenceId: { type: String }, // optional id of job/photo/update
     postedBy: { type: String }, // display name of author
-    postedById: { type: String }, // optional user id
+    postedById: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // user id
+    collegeId: { type: mongoose.Schema.Types.ObjectId, ref: 'College' }, // institution isolation
     likes: { type: [String], default: [] }, // array of userIds who liked
     comments: { type: [commentSchema], default: [] },
     shares: { type: Number, default: 0 },

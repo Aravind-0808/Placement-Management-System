@@ -37,6 +37,14 @@ function SuperAdminDashboard() {
     },
     {
       id: 3,
+      icon: <FaUsers size={40} />,
+      title: "All Users",
+      description: "View and manage all users across all roles.",
+      buttonText: "View All Users",
+      path: "/superadmin/all-users",
+    },
+    {
+      id: 4,
       icon: <FaUserGraduate size={40} />,
       title: "Manage Students",
       description: "Oversee all student accounts.",
@@ -44,7 +52,7 @@ function SuperAdminDashboard() {
       path: "/superadmin/users",
     },
     {
-      id: 4,
+      id: 5,
       icon: <FaBriefcase size={40} />,
       title: "Manage Jobs",
       description: "Oversee all job postings.",
@@ -52,7 +60,7 @@ function SuperAdminDashboard() {
       path: "/superadmin/job",
     },
     {
-      id: 5,
+      id: 6,
       icon: <FaCamera size={40} />,
       title: "Photo Gallery",
       description: "Manage the photo gallery.",
@@ -60,7 +68,7 @@ function SuperAdminDashboard() {
       path: "/superadmin/photo",
     },
     {
-      id: 6,
+      id: 7,
       icon: <FaBell size={40} />,
       title: "Updates",
       description: "Post and manage system-wide updates.",
@@ -68,7 +76,7 @@ function SuperAdminDashboard() {
       path: "/superadmin/updates",
     },
     {
-      id: 7,
+      id: 8,
       icon: <FaCommentDots size={40} />,
       title: "Feedback",
       description: "Review all feedback from users.",
@@ -76,7 +84,7 @@ function SuperAdminDashboard() {
       path: "/superadmin/feedback",
     },
     {
-      id: 8,
+      id: 9,
       icon: <FaSignOutAlt size={40} />,
       title: "Logout",
       description: "Sign out from super admin panel.",

@@ -2,6 +2,7 @@ const express = require("express");
 const College = require("../Model/CollegeModel");
 const User = require("../Model/UserModel");
 const bcrypt = require("bcrypt");
+const { authenticate, requireRoles } = require("../Middleware/roleAuth");
 
 const router = express.Router();
 
@@ -9,7 +10,8 @@ const router = express.Router();
  * @route POST /colleges
  * @desc Create a new college with admin account
  */
-router.post("/", async (req, res) => {
+// Only superadmin can create institutions
+router.post("/", authenticate, requireRoles(["superadmin"]), async (req, res) => {
   try {
     const { collegeName, address, city, state, pincode, phone, email, website, adminName, adminEmail, adminPassword } = req.body;
 
@@ -80,7 +82,8 @@ router.post("/", async (req, res) => {
  * @route GET /colleges
  * @desc Get all colleges with admin details
  */
-router.get("/", async (req, res) => {
+// Only superadmin can list institutions (contains admin details)
+router.get("/", authenticate, requireRoles(["superadmin"]), async (req, res) => {
   try {
     const colleges = await College.find()
       .populate({
@@ -101,7 +104,8 @@ router.get("/", async (req, res) => {
  * @route GET /colleges/:id
  * @desc Get a college by ID with admin details
  */
-router.get("/:id", async (req, res) => {
+// Only superadmin can view an institution by id
+router.get("/:id", authenticate, requireRoles(["superadmin"]), async (req, res) => {
   try {
     const college = await College.findById(req.params.id)
       .populate({
@@ -123,7 +127,8 @@ router.get("/:id", async (req, res) => {
  * @route PUT /colleges/:id
  * @desc Update college details
  */
-router.put("/:id", async (req, res) => {
+// Only superadmin can update institution metadata
+router.put("/:id", authenticate, requireRoles(["superadmin"]), async (req, res) => {
   try {
     const { name, address, city, state, pincode, phone, email, website } = req.body;
 
@@ -150,7 +155,8 @@ router.put("/:id", async (req, res) => {
  * @route DELETE /colleges/:id
  * @desc Delete a college and its admin
  */
-router.delete("/:id", async (req, res) => {
+// Only superadmin can delete an institution
+router.delete("/:id", authenticate, requireRoles(["superadmin"]), async (req, res) => {
   try {
     const college = await College.findById(req.params.id);
     if (!college) {

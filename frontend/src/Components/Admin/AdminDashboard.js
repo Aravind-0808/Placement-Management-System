@@ -25,7 +25,7 @@ function Admin() {
       title: "Manage Batch",
       description: "Manage the students batch.",
       buttonText: "Manage Batch",
-      path: "/admin/application",
+      path: "/admin/batch",
     },
     {
       id: 3,

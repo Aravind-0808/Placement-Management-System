@@ -31,6 +31,13 @@ function Login() {
       const data = await response.json();
 
       if (response.ok) {
+        // Store token (required for protected routes and API calls)
+        localStorage.setItem("token", data.token);
+        
+        // Store user object (required for ProtectedRoute)
+        localStorage.setItem("user", JSON.stringify(data.user));
+        
+        // Store individual fields for backward compatibility
         localStorage.setItem("name", data.user.name);
         localStorage.setItem("email", data.user.email);
         localStorage.setItem("resume", data.user.resume);

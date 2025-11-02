@@ -1,6 +1,7 @@
  import React, { useEffect, useState } from "react";
 import { Container, Card, Button, Modal, Form } from "react-bootstrap";
 import { FaThumbsUp, FaComment, FaShare, FaCamera, FaImage } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
 
 // Add custom styles
@@ -42,6 +43,7 @@ const customStyles = `
 `;
 
 function Photo() {
+  const navigate = useNavigate();
   const [photos, setPhotos] = useState([]);
   const [show, setShow] = useState(false);
   const [photoFormData, setPhotoFormData] = useState({
@@ -56,14 +58,26 @@ function Photo() {
 
   useEffect(() => {
     // Load only photo posts from Post API so we can use like/comment/share
-    fetch("http://127.0.0.1:5000/api/posts?postType=photo")
+    const token = localStorage.getItem("token");
+    const collegeId = localStorage.getItem('college');
+    const params = new URLSearchParams({ postType: 'photo' });
+    if (collegeId) {
+      params.append('collegeId', collegeId);
+    }
+    
+    fetch(`http://127.0.0.1:5000/api/posts?${params.toString()}`, {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((response) => response.json())
       .then((data) => {
         const posts = (Array.isArray(data) ? data : []).map((p) => ({
           id: p._id,
           heading: p.heading,
           description: p.description,
-          image: p.image ? (p.image.startsWith('/uploads/') ? `http://127.0.0.1:5000${p.image}` : p.image) : "",
+          image: p.image ? (p.image.startsWith('/uploads/') ? `http://127.0.0.1:5000${p.image}` : p.image) : null,
           referenceId: p.referenceId,
           postType: p.postType,
           likes: Array.isArray(p.likes) ? p.likes.length : 0,
@@ -72,7 +86,7 @@ function Photo() {
           shares: p.shares || 0,
           views: 0,
           postedBy: p.postedBy || 'User',
-          postedById: p.postedById || null,
+          postedById: p.postedById ? (typeof p.postedById === 'object' ? p.postedById._id : p.postedById).toString() : null,
           postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
         }));
@@ -82,16 +96,28 @@ function Photo() {
   }, []);
 
   const handleLike = async (photoId) => {
-    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/like`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId })
       });
       const data = await res.json();
+      if (!res.ok) {
+        alert('Error: ' + (data.error || 'Failed to like post'));
+        return;
+      }
       setPhotos(photos.map(p => p.id === photoId ? { ...p, likes: data.likes } : p));
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); alert('Failed to like post'); }
   };
 
   const handleComment = (photoId) => {
@@ -109,43 +135,127 @@ function Photo() {
   const handleSubmitComment = async (e) => {
     e.preventDefault();
     if (!commentText.trim() || !selectedPhotoForComment) return;
-    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${selectedPhotoForComment.id}/comment`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId, text: commentText })
       });
+      
+      if (!res.ok) {
+        const errorData = await res.json();
+        alert('Error: ' + (errorData.error || 'Failed to add comment'));
+        return;
+      }
+      
       const comments = await res.json();
-      setPhotos(photos.map(photo => photo.id === selectedPhotoForComment.id ? { ...photo, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } : photo));
+      
+      // Update the photos list with new comments
+      const updatedPhotos = photos.map(photo => {
+        if (photo.id === selectedPhotoForComment.id) {
+          return {
+            ...photo,
+            comments: comments.length,
+            commentsList: comments.map((c, idx) => ({
+              id: idx + 1,
+                author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? 'User' : 'User'),
+              text: c.text,
+              timestamp: new Date(c.createdAt).toLocaleString()
+            }))
+          };
+        }
+        return photo;
+      });
+      
+      setPhotos(updatedPhotos);
+      
+      // Update the selected photo for immediate display in modal
+      setSelectedPhotoForComment(prev => ({
+        ...prev,
+        comments: comments.length,
+        commentsList: comments.map((c, idx) => ({
+          id: idx + 1,
+          author: c.userId?.name || c.userId || 'User',
+          text: c.text,
+          timestamp: new Date(c.createdAt).toLocaleString()
+        }))
+      }));
+      
       setCommentText('');
       alert('Comment posted successfully!');
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); alert('Failed to add comment'); }
   };
 
   const handleShare = async (photoId) => {
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/share`, { method: 'POST' });
+      const token = localStorage.getItem("token");
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/share`, {
+        method: 'POST',
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
+        body: JSON.stringify({ userId })
+      });
       const data = await res.json();
+      if (!res.ok) {
+        alert('Error: ' + (data.error || 'Failed to share post'));
+        return;
+      }
       setPhotos(photos.map(p => p.id === photoId ? { ...p, shares: data.shares } : p));
       alert('Photo shared!');
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); alert('Failed to share post'); }
   };
 
   const handleDelete = async (photo) => {
-    const currentUserId = localStorage.getItem('userId') || '';
+    const currentUserId = localStorage.getItem('id') || localStorage.getItem('userId') || '';
     if (photo.postedById && photo.postedById !== currentUserId) {
       alert('You can only delete your own posts.');
       return;
     }
     if (!window.confirm('Delete this photo post? This will remove the post and its photo.')) return;
     try {
+      const token = localStorage.getItem("token");
       // Try deleting underlying photo first (ignore if missing)
       if (photo.referenceId) {
-        try { await fetch(`http://127.0.0.1:5000/api/photo/${photo.referenceId}`, { method: 'DELETE' }); } catch (_) {}
+        try { 
+          await fetch(`http://127.0.0.1:5000/api/photo/${photo.referenceId}`, { 
+            method: 'DELETE',
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          }); 
+        } catch (_) {}
       }
       // Delete the post itself
-      await fetch(`http://127.0.0.1:5000/api/posts/${photo.id}`, { method: 'DELETE' });
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${photo.id}`, {
+        method: 'DELETE',
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
+        body: JSON.stringify({ userId: currentUserId })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert('Failed to delete: ' + (data.error || 'Unknown error'));
+        return;
+      }
       setPhotos(prev => prev.filter(p => p.id !== photo.id));
       alert('Photo post deleted');
     } catch (e) {
@@ -176,14 +286,26 @@ function Photo() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    
+    // Check user role - only alumni can create posts
+    const userRole = localStorage.getItem('role');
+    if (userRole !== 'alumni') {
+      alert('Only alumni can upload photos.');
+      return;
+    }
+
     // Upload image to backend and create a Photo record
     const form = new FormData();
     form.append("heading", photoFormData.heading);
     form.append("description", photoFormData.description);
     form.append("image", photoFormData.image);
 
+    const token = localStorage.getItem("token");
     fetch("http://127.0.0.1:5000/api/photo", {
       method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`
+      },
       body: form,
     })
       .then((res) => res.json())
@@ -191,27 +313,37 @@ function Photo() {
         // Create a Post referencing this photo
             const postRes = await fetch("http://127.0.0.1:5000/api/posts", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { 
+                "Authorization": `Bearer ${token}`,
+                "Content-Type": "application/json" 
+              },
               body: JSON.stringify({
                 heading: savedPhoto.heading,
                 description: savedPhoto.description,
                 image: savedPhoto.image, // path returned by backend
                 postType: "photo",
-                referenceId: savedPhoto._id,
-                postedById: localStorage.getItem('userId') || undefined,
+                referenceId: savedPhoto._id
+                // collegeId and postedById are taken from JWT token automatically by backend
               }),
-            });        const newPost = await postRes.json();
+            });
+            
+            const newPost = await postRes.json();
+
+            if (!postRes.ok) {
+              alert('Failed to create post: ' + (newPost.error || 'Unknown error'));
+              return;
+            }
 
         // Add returned post to UI feed
         const displayPhoto = {
           id: newPost._id,
           heading: newPost.heading,
           description: newPost.description,
-          image: newPost.image ? (newPost.image.startsWith('/uploads/') ? `http://127.0.0.1:5000${newPost.image}` : newPost.image) : '',
+          image: newPost.image ? (newPost.image.startsWith('/uploads/') ? `http://127.0.0.1:5000${newPost.image}` : newPost.image) : null,
               referenceId: savedPhoto._id,
               postType: 'photo',
               postedBy: newPost.postedBy || 'User',
-              postedById: newPost.postedById || (localStorage.getItem('userId') || null),
+              postedById: newPost.postedById || null,
               postedDate: new Date(newPost.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           likes: 0,
           comments: 0,
@@ -332,7 +464,32 @@ function Photo() {
                         <FaCamera />
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>
+                        <div 
+                          style={{ 
+                            fontWeight: "600", 
+                            fontSize: "16px", 
+                            color: "#333",
+                            cursor: photo.postedById ? "pointer" : "default",
+                            textDecoration: "none"
+                          }}
+                          onClick={() => {
+                            if (photo.postedById) {
+                              navigate(`/student/view-profile/${String(photo.postedById)}`);
+                            }
+                          }}
+                          onMouseEnter={(e) => {
+                            if (photo.postedById) {
+                              e.currentTarget.style.color = "#008080";
+                              e.currentTarget.style.textDecoration = "underline";
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (photo.postedById) {
+                              e.currentTarget.style.color = "#333";
+                              e.currentTarget.style.textDecoration = "none";
+                            }
+                          }}
+                        >
                           {photo.postedBy || "Placement Team"}
                         </div>
                         <div style={{ fontSize: "13px", color: "#999" }}>
@@ -361,18 +518,20 @@ function Photo() {
                   backgroundColor: "#f5f5f5",
                   position: "relative"
                 }}>
-                  <img
-                    className="photo-image"
-                    src={photo.image}
-                    alt={photo.heading}
-                    style={{
-                      width: "100%",
-                      height: "auto",
-                      maxHeight: "500px",
-                      objectFit: "contain",
-                      display: "block"
-                    }}
-                  />
+                  {photo.image && (
+                    <img
+                      className="photo-image"
+                      src={photo.image}
+                      alt={photo.heading}
+                      style={{
+                        width: "100%",
+                        height: "auto",
+                        maxHeight: "500px",
+                        objectFit: "contain",
+                        display: "block"
+                      }}
+                    />
+                  )}
                 </div>
 
                 <Card.Body style={{ padding: "8px 25px 20px 25px" }}>
@@ -521,7 +680,8 @@ function Photo() {
           )}
         </div>
 
-        {/* Floating Add Button */}
+        {/* Floating Add Button - Only for Alumni */}
+        {localStorage.getItem('role') === 'alumni' && (
         <Button
           style={{
             position: "fixed",
@@ -555,6 +715,7 @@ function Photo() {
         >
           +
         </Button>
+        )}
 
         {/* Upload Photo Modal */}
         <Modal show={show} onHide={handleClose} size="lg" centered>

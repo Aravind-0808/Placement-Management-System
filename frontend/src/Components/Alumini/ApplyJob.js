@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Container, Card, Button, Modal, Form } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { FaThumbsUp, FaComment, FaShare, FaEye } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 
 // Add custom styles
 const customStyles = `
@@ -46,13 +47,20 @@ const customStyles = `
 `;
 
 function Job() {
+  const navigate = useNavigate();
   // Dynamic job posts loaded from backend
   const [jobs, setJobs] = useState([]);
   const [jobPostsMap, setJobPostsMap] = useState({}); // referenceId (job _id) -> post info
 
   // Load jobs from backend on mount
   useEffect(() => {
-    fetch("http://127.0.0.1:5000/api/jobs")
+    const token = localStorage.getItem("token");
+    fetch("http://127.0.0.1:5000/api/jobs", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((res) => res.json())
       .then((data) => {
         const mapped = (Array.isArray(data) ? data : []).map((job) => ({
@@ -63,6 +71,7 @@ function Job() {
           location: job.location,
           type: job.type,
           company: job.company || "",
+          applyLink: job.applyLink || "",
           postedBy: job.postedBy || "Placement Team",
           postedDate: new Date(job.created_at || job.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           likes: 0,
@@ -75,7 +84,12 @@ function Job() {
       })
       .catch((err) => console.error("Error loading jobs:", err));
     // Also load Post records for jobs to enable like/comment/share
-    fetch("http://127.0.0.1:5000/api/posts?postType=job")
+    fetch("http://127.0.0.1:5000/api/posts?postType=job", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((res) => res.json())
       .then((posts) => {
         const map = {};
@@ -87,9 +101,10 @@ function Job() {
               comments: Array.isArray(p.comments) ? p.comments.length : 0,
               shares: p.shares || 0,
               postedBy: p.postedBy,
-              postedById: p.postedById || null,
+              postedById: p.postedById ? p.postedById.toString() : null,
               postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-              commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
+              // show newest comments first
+              commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })).reverse() : [],
             };
           }
         });
@@ -129,6 +144,7 @@ function Job() {
       eligibility: "",
       location: "",
       type: "Full-time",
+      applyLink: "",
       company: ""
     });
     setShow(true);
@@ -144,16 +160,23 @@ function Job() {
   const handleSubmit = (e) => {
     e.preventDefault();
     // Create job on backend then create a Post
+    const token = localStorage.getItem("token");
     fetch("http://127.0.0.1:5000/api/jobs", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { 
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json" 
+      },
       body: JSON.stringify(postFormData),
     })
       .then((res) => res.json())
       .then(async (savedJob) => {
         const postRes = await fetch("http://127.0.0.1:5000/api/posts", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { 
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json" 
+          },
           body: JSON.stringify({
             heading: savedJob.title || savedJob.title,
             description: savedJob.description,
@@ -169,6 +192,7 @@ function Job() {
           _id: savedJob._id,
           title: newPost.heading || postFormData.title,
           description: newPost.description,
+          applyLink: savedJob.applyLink || postFormData.applyLink || "",
           company: postFormData.company,
           location: postFormData.location,
           type: postFormData.type,
@@ -211,12 +235,16 @@ function Job() {
 
   const handleLike = async (jobId) => {
     try {
+      const token = localStorage.getItem("token");
       const postInfo = jobPostsMap[jobId];
       if (!postInfo) return;
       const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/like`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId })
       });
       const data = await res.json();
@@ -239,27 +267,78 @@ function Job() {
   const handleSubmitComment = async (e) => {
     e.preventDefault();
     if (!commentText.trim() || !selectedJobForComment) return;
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
+      const token = localStorage.getItem("token");
       const postInfo = jobPostsMap[selectedJobForComment._id];
       if (!postInfo) return;
-      const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+      
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/comment`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId, text: commentText })
       });
+      
+      if (!res.ok) {
+        const errorData = await res.json();
+        alert('Error: ' + (errorData.error || 'Failed to add comment'));
+        return;
+      }
+      
       const comments = await res.json();
-      setJobPostsMap({ ...jobPostsMap, [selectedJobForComment._id]: { ...postInfo, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } });
+      
+      // Update job posts map with new comments
+      // map and reverse so newest comment appears first
+      const updatedCommentsList = comments.map((c, idx) => ({
+        id: idx + 1,
+        author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? c.userId : 'User'),
+        text: c.text,
+        timestamp: new Date(c.createdAt).toLocaleString()
+      })).reverse();
+      
+      setJobPostsMap({ 
+        ...jobPostsMap, 
+        [selectedJobForComment._id]: { 
+          ...postInfo, 
+          comments: comments.length, 
+          commentsList: updatedCommentsList
+        } 
+      });
+      
+      // Update the selected job for immediate display in modal
+      setSelectedJobForComment(prev => ({
+        ...prev,
+        comments: comments.length,
+        commentsList: updatedCommentsList
+      }));
+      
       setCommentText('');
       alert('Comment posted successfully!');
-    } catch (e) { console.error(e); }
+    } catch (e) { 
+      console.error(e); 
+      alert('Failed to add comment');
+    }
   };
 
   const handleShare = async (jobId) => {
     try {
+      const token = localStorage.getItem("token");
       const postInfo = jobPostsMap[jobId];
       if (!postInfo) return;
-      const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/share`, { method: 'POST' });
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}/share`, { 
+        method: 'POST',
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
       const data = await res.json();
       setJobPostsMap({ ...jobPostsMap, [jobId]: { ...postInfo, shares: data.shares } });
       alert('Post shared!');
@@ -276,12 +355,29 @@ function Job() {
     }
     if (!window.confirm('Delete this job post? This will remove both the job and its post.')) return;
     try {
+      const token = localStorage.getItem("token");
       // Delete the underlying job
-      try { await fetch(`http://127.0.0.1:5000/api/jobs/${job._id}`, { method: 'DELETE' }); } catch (_) {}
+      try { 
+        await fetch(`http://127.0.0.1:5000/api/jobs/${job._id}`, { 
+          method: 'DELETE',
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          }
+        }); 
+      } catch (_) {}
       // Delete associated post if present
       const postInfo = jobPostsMap[job._id];
       if (postInfo?.postId) {
-        try { await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}`, { method: 'DELETE' }); } catch (_) {}
+        try { 
+          await fetch(`http://127.0.0.1:5000/api/posts/${postInfo.postId}`, { 
+            method: 'DELETE',
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Content-Type": "application/json"
+            }
+          }); 
+        } catch (_) {}
       }
       // Update UI
       setJobs(prev => prev.filter(j => j._id !== job._id));
@@ -495,7 +591,36 @@ function Job() {
                     {job.postedBy.charAt(0)}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>{(jobPostsMap[job._id]?.postedBy) || job.postedBy || "User"}</div>
+                    <div 
+                      style={{ 
+                        fontWeight: "600", 
+                        fontSize: "16px", 
+                        color: "#333",
+                        cursor: jobPostsMap[job._id]?.postedById ? "pointer" : "default",
+                        textDecoration: "none"
+                      }}
+                      onClick={() => {
+                        const postedById = jobPostsMap[job._id]?.postedById;
+                        if (postedById) {
+                          const userId = typeof postedById === 'object' ? postedById._id : postedById;
+                          navigate(`/alumni/view-profile/${userId}`);
+                        }
+                      }}
+                      onMouseEnter={(e) => {
+                        if (jobPostsMap[job._id]?.postedById) {
+                          e.currentTarget.style.color = "#008080";
+                          e.currentTarget.style.textDecoration = "underline";
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (jobPostsMap[job._id]?.postedById) {
+                          e.currentTarget.style.color = "#333";
+                          e.currentTarget.style.textDecoration = "none";
+                        }
+                      }}
+                    >
+                      {(jobPostsMap[job._id]?.postedBy) || job.postedBy || "User"}
+                    </div>
                     <div style={{ fontSize: "13px", color: "#999" }}>{(jobPostsMap[job._id]?.postedDate) || job.postedDate}</div>
                   </div>
                 </div>
@@ -715,22 +840,63 @@ function Job() {
                 >
                   <FaShare /> Share
                 </Button>
-                {(((jobPostsMap[job._id]?.postedById) || null) === (localStorage.getItem('userId') || '')) && (
-                  <Button
-                    variant="outline-danger"
-                    style={{
-                      fontSize: "14px",
-                      fontWeight: "600",
-                      padding: "10px 20px",
-                      borderRadius: "8px",
-                      flex: 1
-                    }}
-                    onClick={() => handleDelete(job)}
-                  >
-                    Delete
-                  </Button>
-                )}
               </div>
+
+              {/* Apply Now Button - Full Width Prominent */}
+              {job.applyLink && (
+                <Button
+                  as="a"
+                  href={job.applyLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    width: "100%",
+                    marginTop: "15px",
+                    background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
+                    border: "none",
+                    color: "white",
+                    fontSize: "16px",
+                    fontWeight: "700",
+                    padding: "14px 20px",
+                    borderRadius: "8px",
+                    boxShadow: "0 4px 12px rgba(0,128,128,0.3)",
+                    transition: "all 0.3s ease",
+                    textDecoration: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "10px"
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "translateY(-2px)";
+                    e.currentTarget.style.boxShadow = "0 6px 16px rgba(0,128,128,0.4)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "translateY(0)";
+                    e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,128,128,0.3)";
+                  }}
+                >
+                  🚀 Apply Now
+                </Button>
+              )}
+
+              {/* Delete Button for Owner */}
+              {(((jobPostsMap[job._id]?.postedById) || null) === (localStorage.getItem('userId') || '')) && (
+                <Button
+                  variant="outline-danger"
+                  style={{
+                    fontSize: "14px",
+                    fontWeight: "600",
+                    padding: "10px 20px",
+                    borderRadius: "8px",
+                    marginTop: "10px",
+                    width: "100%"
+                  }}
+                  onClick={() => handleDelete(job)}
+                >
+                  Delete
+                </Button>
+              )}
             </Card.Body>
           </Card>
         ))}
@@ -862,6 +1028,17 @@ function Job() {
               </Form.Select>
             </Form.Group>
 
+            <Form.Group controlId="formApplyLink" className="mb-3">
+              <Form.Label>Apply Link (optional)</Form.Label>
+              <Form.Control
+                type="url"
+                name="applyLink"
+                placeholder="https://company.example.com/apply/..."
+                value={postFormData.applyLink}
+                onChange={handleChange}
+              />
+            </Form.Group>
+
             <Button
               variant="primary"
               type="submit"
@@ -935,8 +1112,14 @@ function Job() {
                 marginBottom: "25px",
                 paddingRight: "10px"
               }}>
-                {selectedJobForComment.commentsList && selectedJobForComment.commentsList.length > 0 ? (
-                  selectedJobForComment.commentsList.map((comment) => (
+                {(jobPostsMap[selectedJobForComment._id]?.commentsList && jobPostsMap[selectedJobForComment._id].commentsList.length > 0
+                  ? jobPostsMap[selectedJobForComment._id].commentsList
+                  : (selectedJobForComment.commentsList || [])
+                ).length > 0 ? (
+                  (jobPostsMap[selectedJobForComment._id]?.commentsList && jobPostsMap[selectedJobForComment._id].commentsList.length > 0
+                    ? jobPostsMap[selectedJobForComment._id].commentsList
+                    : (selectedJobForComment.commentsList || [])
+                  ).map((comment) => (
                     <div key={comment.id} style={{ 
                       marginBottom: "15px", 
                       padding: "16px", 

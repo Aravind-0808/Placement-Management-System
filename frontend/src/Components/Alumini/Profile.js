@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Container, Form, Button, Alert, Card, Row, Col } from "react-bootstrap";
-import { FaUser, FaEnvelope, FaBuilding, FaLock, FaFileAlt, FaEdit, FaCamera } from "react-icons/fa";
+import { FaUser, FaEnvelope, FaBuilding, FaFileAlt, FaEdit, FaCamera } from "react-icons/fa";
 import "bootstrap/dist/css/bootstrap.min.css";
 
 // Add custom styles
@@ -66,6 +66,10 @@ function ProfileUpdate() {
         password: "",
         resume: null,
         role: "user",
+        currentJobTitle: "",
+        currentCompany: "",
+        yearsOfExperience: "",
+        jobDescription: "",
     });
 
     const [status, setStatus] = useState({ type: "", message: "" });
@@ -75,19 +79,33 @@ function ProfileUpdate() {
         // Fetch user data on component mount
         const fetchUserData = async () => {
             try {
+                const token = localStorage.getItem("token");
+                const userId = localStorage.getItem("id");
                 const response = await fetch(
-                    `http://127.0.0.1:5000/api/users/${userId}`
+                    `http://127.0.0.1:5000/api/users/${userId}`,
+                    {
+                        headers: {
+                            "Authorization": `Bearer ${token}`,
+                            "Content-Type": "application/json"
+                        }
+                    }
                 );
                 const data = await response.json();
 
                 if (response.ok) {
                     setFormData({
-                        name: data.name,
-                        email: data.email,
-                        department: data.department,
+                        name: data.name || "",
+                        email: data.email || "",
+                        department: data.department || "",
                         password: "",
                         resume: null,
-                        role: "user",
+                        role: data.role || "user",
+                        collegeId: data.collegeId || null,
+                        profile: data.profile || {},
+                        currentJobTitle: data.profile?.currentJobTitle || "",
+                        currentCompany: data.profile?.currentCompany || "",
+                        yearsOfExperience: data.profile?.yearsOfExperience || "",
+                        jobDescription: data.profile?.jobDescription || "",
                     });
                 } else {
                     setStatus({ type: "error", message: "Failed to fetch user data." });
@@ -101,10 +119,8 @@ function ProfileUpdate() {
             }
         };
 
-        if (userId) {
-            fetchUserData();
-        }
-    }, [userId]);
+        fetchUserData();
+    }, []);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -118,43 +134,45 @@ function ProfileUpdate() {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        const formDataToSend = new FormData();
-        formDataToSend.append("name", formData.name);
-        formDataToSend.append("email", formData.email);
-        formDataToSend.append("department", formData.department);
-        formDataToSend.append("password", formData.password);
-        if (formData.resume) {
-            formDataToSend.append("resume", formData.resume);
-        }
-        formDataToSend.append("role", "user");
-
         try {
-            const response = await fetch(
-                `http://127.0.0.1:5000/api/users/${userId}`,
+            const token = localStorage.getItem("token");
+
+            // Update alumni work experience using PUT /api/users/:id/profile
+            const profileResponse = await fetch(
+                `http://127.0.0.1:5000/api/users/${userId}/profile`,
                 {
                     method: "PUT",
-                    body: formDataToSend,
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        currentJobTitle: formData.currentJobTitle,
+                        currentCompany: formData.currentCompany,
+                        yearsOfExperience: formData.yearsOfExperience,
+                        jobDescription: formData.jobDescription,
+                    }),
                 }
             );
 
-            const data = await response.json();
-
-            if (response.ok) {
+            if (profileResponse.ok) {
                 setStatus({
                     type: "success",
-                    message: "Profile updated successfully!",
+                    message: "Work experience updated successfully!",
                 });
+                setIsEditing(false); // Close the edit form after successful update
             } else {
+                const errorData = await profileResponse.json();
                 setStatus({
                     type: "error",
-                    message: data.message || "Failed to update profile.",
+                    message: errorData.message || "Failed to update work experience.",
                 });
             }
         } catch (error) {
-            console.error("Error updating profile:", error);
+            console.error("Error updating work experience:", error);
             setStatus({
                 type: "error",
-                message: "Something went wrong. Try again later.",
+                message: "Something went wrong. Please try again later.",
             });
         }
     };
@@ -198,7 +216,7 @@ function ProfileUpdate() {
                 }}>
                     {/* Cover Image */}
                     <div className="profile-header"></div>
-                    
+
                     <Card.Body style={{ padding: "0 30px 30px" }}>
                         {/* Profile Avatar */}
                         <div style={{ display: "flex", alignItems: "flex-end", marginBottom: "20px" }}>
@@ -236,30 +254,103 @@ function ProfileUpdate() {
 
                         {/* Profile Info Display */}
                         {!isEditing && (
-                            <div>
-                                <h2 style={{ 
-                                    fontSize: "32px", 
-                                    fontWeight: "700", 
+                            <div style={{
+                                color: "#333",
+                                fontSize: "16px",
+                                lineHeight: "1.8",
+                                padding: "20px",
+                                backgroundColor: "#fff",
+                                borderRadius: "8px"
+                            }}>
+                                <h2 style={{
+                                    fontSize: "24px",
+                                    fontWeight: "600",
                                     color: "#1a1a1a",
-                                    marginBottom: "8px"
+                                    marginBottom: "16px"
                                 }}>
-                                    {formData.name || "Your Name"}
+                                    {formData.name}
                                 </h2>
-                                <p style={{ 
-                                    fontSize: "18px", 
-                                    color: "#666",
-                                    marginBottom: "12px"
+                                <p style={{
+                                    fontSize: "16px",
+                                    marginBottom: "16px"
                                 }}>
-                                    {formData.department || "Department"}
+                                    {formData.role ? formData.role.charAt(0).toUpperCase() + formData.role.slice(1) : ""}
                                 </p>
-                                <p style={{ 
-                                    fontSize: "15px", 
-                                    color: "#888",
-                                    marginBottom: "20px"
-                                }}>
+
+                                <p style={{ marginBottom: "16px", display: "flex", alignItems: "center" }}>
                                     <FaEnvelope style={{ marginRight: "8px", color: "#008080" }} />
-                                    {formData.email || "email@example.com"}
+                                    {formData.email}
                                 </p>
+
+                                <p style={{ marginBottom: "16px", display: "flex", alignItems: "center" }}>
+                                    <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
+                                    {formData.department}
+                                </p>
+
+                                <p style={{ marginBottom: "24px", display: "flex", alignItems: "center" }}>
+                                    <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
+                                    College: {formData.collegeId?.name || ""}
+                                </p>
+
+                                <div style={{ marginBottom: "24px" }}>
+                                    <p style={{
+                                        fontSize: "18px",
+                                        fontWeight: "600",
+                                        marginBottom: "16px"
+                                    }}>
+                                        Profile Details:
+                                    </p>
+                                    <p style={{ marginBottom: "8px" }}>
+                                        Roll Number: {formData.profile?.rollNumber || ""}
+                                    </p>
+                                    <p style={{ marginBottom: "8px" }}>
+                                        Age: {formData.profile?.age || ""}
+                                    </p>
+                                    <p style={{ marginBottom: "8px" }}>
+                                        Degree: {formData.profile?.degree || ""}
+                                    </p>
+                                    <p style={{ marginBottom: "8px" }}>
+                                        Batch: {formData.profile?.batch || ""}
+                                    </p>
+                                </div>
+
+
+                                {/* Professional Experience Section */}
+                                {(formData.currentJobTitle || formData.currentCompany) && (
+                                    <div style={{
+                                        backgroundColor: "#f0f8f8",
+                                        padding: "15px",
+                                        borderRadius: "10px",
+                                        marginBottom: "15px",
+                                        borderLeft: "4px solid #008080"
+                                    }}>
+                                        <strong style={{ color: "#008080", fontSize: "16px" }}>Professional Experience</strong>
+                                        <div style={{ marginTop: "10px", color: "#333" }}>
+                                            {formData.currentJobTitle && (
+                                                <p style={{ marginBottom: "5px" }}>
+                                                    <strong>Job Title:</strong> {formData.currentJobTitle}
+                                                </p>
+                                            )}
+                                            {formData.currentCompany && (
+                                                <p style={{ marginBottom: "5px" }}>
+                                                    <strong>Company:</strong> {formData.currentCompany}
+                                                </p>
+                                            )}
+                                            {formData.yearsOfExperience && (
+                                                <p style={{ marginBottom: "5px" }}>
+                                                    <strong>Experience:</strong> {formData.yearsOfExperience} years
+                                                </p>
+                                            )}
+                                            {formData.jobDescription && (
+                                                <p style={{ marginTop: "10px", marginBottom: "0" }}>
+                                                    <strong>Description:</strong> {formData.jobDescription}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Resume Section */}
                                 <div style={{
                                     backgroundColor: "#f8f9fa",
                                     padding: "15px",
@@ -285,9 +376,9 @@ function ProfileUpdate() {
                         boxShadow: "0 4px 12px rgba(0,0,0,0.08)"
                     }}>
                         <Card.Body style={{ padding: "30px" }}>
-                            <h3 style={{ 
-                                fontSize: "24px", 
-                                fontWeight: "700", 
+                            <h3 style={{
+                                fontSize: "24px",
+                                fontWeight: "700",
                                 color: "#1a1a1a",
                                 marginBottom: "25px"
                             }}>
@@ -306,13 +397,13 @@ function ProfileUpdate() {
                                                 type="text"
                                                 name="name"
                                                 value={formData.name}
-                                                onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
+                                                disabled
+                                                style={{
+                                                    fontSize: "15px",
                                                     padding: "12px",
                                                     borderRadius: "8px",
-                                                    border: "2px solid #e0e0e0"
+                                                    border: "2px solid #e0e0e0",
+                                                    backgroundColor: "#f5f5f5"
                                                 }}
                                             />
                                         </Form.Group>
@@ -327,13 +418,13 @@ function ProfileUpdate() {
                                                 type="email"
                                                 name="email"
                                                 value={formData.email}
-                                                onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
+                                                disabled
+                                                style={{
+                                                    fontSize: "15px",
                                                     padding: "12px",
                                                     borderRadius: "8px",
-                                                    border: "2px solid #e0e0e0"
+                                                    border: "2px solid #e0e0e0",
+                                                    backgroundColor: "#f5f5f5"
                                                 }}
                                             />
                                         </Form.Group>
@@ -351,10 +442,47 @@ function ProfileUpdate() {
                                                 type="text"
                                                 name="department"
                                                 value={formData.department}
+                                                disabled
+                                                style={{
+                                                    fontSize: "15px",
+                                                    padding: "12px",
+                                                    borderRadius: "8px",
+                                                    border: "2px solid #e0e0e0",
+                                                    backgroundColor: "#f5f5f5"
+                                                }}
+                                            />
+                                        </Form.Group>
+                                    </Col>
+
+                                </Row>
+
+                                <h4 style={{
+                                    fontSize: "18px",
+                                    fontWeight: "700",
+                                    color: "#1a1a1a",
+                                    marginBottom: "15px",
+                                    marginTop: "25px",
+                                    paddingTop: "20px",
+                                    borderTop: "2px solid #e0e0e0"
+                                }}>
+                                    <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
+                                    Professional Experience (Alumni Only)
+                                </h4>
+
+                                <Row>
+                                    <Col md={6}>
+                                        <Form.Group className="mb-4">
+                                            <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
+                                                Current Job Title
+                                            </Form.Label>
+                                            <Form.Control
+                                                type="text"
+                                                name="currentJobTitle"
+                                                value={formData.currentJobTitle}
                                                 onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
+                                                placeholder="e.g., Software Engineer"
+                                                style={{
+                                                    fontSize: "15px",
                                                     padding: "12px",
                                                     borderRadius: "8px",
                                                     border: "2px solid #e0e0e0"
@@ -365,17 +493,41 @@ function ProfileUpdate() {
                                     <Col md={6}>
                                         <Form.Group className="mb-4">
                                             <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
-                                                <FaLock style={{ marginRight: "8px", color: "#008080" }} />
-                                                Password
+                                                Current Company
                                             </Form.Label>
                                             <Form.Control
-                                                type="password"
-                                                name="password"
-                                                value={formData.password}
+                                                type="text"
+                                                name="currentCompany"
+                                                value={formData.currentCompany}
                                                 onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
+                                                placeholder="e.g., Tech Corp"
+                                                style={{
+                                                    fontSize: "15px",
+                                                    padding: "12px",
+                                                    borderRadius: "8px",
+                                                    border: "2px solid #e0e0e0"
+                                                }}
+                                            />
+                                        </Form.Group>
+                                    </Col>
+                                </Row>
+
+                                <Row>
+                                    <Col md={6}>
+                                        <Form.Group className="mb-4">
+                                            <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
+                                                Years of Experience
+                                            </Form.Label>
+                                            <Form.Control
+                                                type="number"
+                                                name="yearsOfExperience"
+                                                value={formData.yearsOfExperience}
+                                                onChange={handleChange}
+                                                placeholder="e.g., 3"
+                                                min="0"
+                                                max="70"
+                                                style={{
+                                                    fontSize: "15px",
                                                     padding: "12px",
                                                     borderRadius: "8px",
                                                     border: "2px solid #e0e0e0"
@@ -387,6 +539,26 @@ function ProfileUpdate() {
 
                                 <Form.Group className="mb-4">
                                     <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
+                                        Job Description / Role Summary
+                                    </Form.Label>
+                                    <Form.Control
+                                        as="textarea"
+                                        name="jobDescription"
+                                        value={formData.jobDescription}
+                                        onChange={handleChange}
+                                        rows={4}
+                                        placeholder="Describe your current role, responsibilities, and achievements..."
+                                        style={{
+                                            fontSize: "15px",
+                                            padding: "12px",
+                                            borderRadius: "8px",
+                                            border: "2px solid #e0e0e0"
+                                        }}
+                                    />
+                                </Form.Group>
+
+                                <Form.Group className="mb-4">
+                                    <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
                                         <FaFileAlt style={{ marginRight: "8px", color: "#008080" }} />
                                         Resume (PDF only)
                                     </Form.Label>
@@ -395,8 +567,8 @@ function ProfileUpdate() {
                                         name="resume"
                                         onChange={handleFileChange}
                                         accept=".pdf"
-                                        style={{ 
-                                            fontSize: "15px", 
+                                        style={{
+                                            fontSize: "15px",
                                             padding: "12px",
                                             borderRadius: "8px",
                                             border: "2px solid #e0e0e0"

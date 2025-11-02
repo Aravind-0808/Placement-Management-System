@@ -59,35 +59,43 @@ const customStyles = `
 
 function StudentsProfile() {
     const userId = localStorage.getItem("id"); // Get user ID from localStorage
-    const [formData, setFormData] = useState({
+    const [userData, setUserData] = useState({
         name: "",
         email: "",
         department: "",
-        password: "",
-        resume: null,
-        role: "user",
+        role: "",
+        collegeId: null,
+        profile: {},
+        resume: null
     });
 
     const [status, setStatus] = useState({ type: "", message: "" });
-    const [isEditing, setIsEditing] = useState(false);
 
     useEffect(() => {
         // Fetch user data on component mount
         const fetchUserData = async () => {
             try {
+                const token = localStorage.getItem("token");
                 const response = await fetch(
-                    `http://127.0.0.1:5000/api/users/${userId}`
+                    `http://127.0.0.1:5000/api/users/${userId}`,
+                    {
+                        headers: {
+                            "Authorization": `Bearer ${token}`,
+                            "Content-Type": "application/json"
+                        }
+                    }
                 );
                 const data = await response.json();
 
                 if (response.ok) {
-                    setFormData({
-                        name: data.name,
-                        email: data.email,
-                        department: data.department,
-                        password: "",
-                        resume: null,
-                        role: "user",
+                    setUserData({
+                        name: data.name || "",
+                        email: data.email || "",
+                        department: data.department || "",
+                        role: data.role || "",
+                        collegeId: data.collegeId || null,
+                        profile: data.profile || {},
+                        resume: data.resume || null
                     });
                 } else {
                     setStatus({ type: "error", message: "Failed to fetch user data." });
@@ -106,58 +114,7 @@ function StudentsProfile() {
         }
     }, [userId]);
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: value }));
-    };
 
-    const handleFileChange = (e) => {
-        setFormData((prev) => ({ ...prev, resume: e.target.files[0] }));
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        const formDataToSend = new FormData();
-        formDataToSend.append("name", formData.name);
-        formDataToSend.append("email", formData.email);
-        formDataToSend.append("department", formData.department);
-        formDataToSend.append("password", formData.password);
-        if (formData.resume) {
-            formDataToSend.append("resume", formData.resume);
-        }
-        formDataToSend.append("role", "user");
-
-        try {
-            const response = await fetch(
-                `http://127.0.0.1:5000/api/users/${userId}`,
-                {
-                    method: "PUT",
-                    body: formDataToSend,
-                }
-            );
-
-            const data = await response.json();
-
-            if (response.ok) {
-                setStatus({
-                    type: "success",
-                    message: "Profile updated successfully!",
-                });
-            } else {
-                setStatus({
-                    type: "error",
-                    message: data.message || "Failed to update profile.",
-                });
-            }
-        } catch (error) {
-            console.error("Error updating profile:", error);
-            setStatus({
-                type: "error",
-                message: "Something went wrong. Try again later.",
-            });
-        }
-    };
 
     return (
         <>
@@ -210,247 +167,86 @@ function StudentsProfile() {
                                 fontSize: "48px",
                                 fontWeight: "bold"
                             }}>
-                                {formData.name ? formData.name.charAt(0).toUpperCase() : "U"}
-                                <div className="camera-overlay">
-                                    <FaCamera style={{ color: "#008080", fontSize: "18px" }} />
+                                {userData.name ? userData.name.charAt(0).toUpperCase() : "U"}
                                 </div>
-                            </div>
-                            <div style={{ marginLeft: "20px", marginBottom: "10px" }}>
-                                <Button
-                                    variant="outline-primary"
-                                    onClick={() => setIsEditing(!isEditing)}
-                                    style={{
-                                        border: "2px solid #008080",
-                                        color: "#008080",
-                                        fontWeight: "600",
-                                        borderRadius: "20px",
-                                        padding: "8px 20px",
-                                        fontSize: "14px"
-                                    }}
-                                >
-                                    <FaEdit style={{ marginRight: "8px" }} />
-                                    {isEditing ? "Cancel Edit" : "Edit Profile"}
-                                </Button>
-                            </div>
                         </div>
 
                         {/* Profile Info Display */}
-                        {!isEditing && (
-                            <div>
-                                <h2 style={{ 
-                                    fontSize: "32px", 
-                                    fontWeight: "700", 
-                                    color: "#1a1a1a",
-                                    marginBottom: "8px"
+                        <div style={{
+                            color: "#333",
+                            fontSize: "16px",
+                            lineHeight: "1.8",
+                            padding: "20px",
+                            backgroundColor: "#fff",
+                            borderRadius: "8px"
+                        }}>
+                            <h2 style={{
+                                fontSize: "24px",
+                                fontWeight: "600",
+                                color: "#1a1a1a",
+                                marginBottom: "16px"
+                            }}>
+                                {userData.name}
+                            </h2>
+                            <p style={{
+                                fontSize: "16px",
+                                marginBottom: "16px"
+                            }}>
+                                {userData.role ? userData.role.charAt(0).toUpperCase() + userData.role.slice(1) : ""}
+                            </p>
+
+                            <p style={{ marginBottom: "16px", display: "flex", alignItems: "center" }}>
+                                <FaEnvelope style={{ marginRight: "8px", color: "#008080" }} />
+                                {userData.email}
+                            </p>
+
+                            <p style={{ marginBottom: "16px", display: "flex", alignItems: "center" }}>
+                                <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
+                                {userData.department}
+                            </p>
+
+                            <p style={{ marginBottom: "24px", display: "flex", alignItems: "center" }}>
+                                <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
+                                College: {userData.collegeId?.name || ""}
+                            </p>
+
+                            <div style={{ marginBottom: "24px" }}>
+                                <p style={{
+                                    fontSize: "18px",
+                                    fontWeight: "600",
+                                    marginBottom: "16px"
                                 }}>
-                                    {formData.name || "Your Name"}
-                                </h2>
-                                <p style={{ 
-                                    fontSize: "18px", 
-                                    color: "#666",
-                                    marginBottom: "12px"
-                                }}>
-                                    {formData.department || "Department"}
+                                    Profile Details:
                                 </p>
-                                <p style={{ 
-                                    fontSize: "15px", 
-                                    color: "#888",
-                                    marginBottom: "20px"
-                                }}>
-                                    <FaEnvelope style={{ marginRight: "8px", color: "#008080" }} />
-                                    {formData.email || "email@example.com"}
+                                <p style={{ marginBottom: "8px", display: "flex", alignItems: "center" }}>
+                                    <FaUser style={{ marginRight: "8px", color: "#008080" }} />
+                                    Roll Number: {userData.profile?.rollNumber || ""}
                                 </p>
-                                <div style={{
-                                    backgroundColor: "#f8f9fa",
-                                    padding: "15px",
-                                    borderRadius: "10px",
-                                    marginTop: "15px"
-                                }}>
-                                    <strong style={{ color: "#333" }}>Resume: </strong>
-                                    <span style={{ color: "#666" }}>
-                                        {formData.resume ? formData.resume.name : "No resume uploaded"}
-                                    </span>
-                                </div>
+                                <p style={{ marginBottom: "8px", display: "flex", alignItems: "center" }}>
+                                    <FaUser style={{ marginRight: "8px", color: "#008080" }} />
+                                    Age: {userData.profile?.age || ""}
+                                </p>
+                                <p style={{ marginBottom: "8px", display: "flex", alignItems: "center" }}>
+                                    <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
+                                    Degree: {userData.profile?.degree || ""}
+                                </p>
+                                <p style={{ marginBottom: "8px", display: "flex", alignItems: "center" }}>
+                                    <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
+                                    Batch: {userData.profile?.batch || ""}
+                                </p>
                             </div>
-                        )}
+
+                            <div style={{ marginTop: "24px" }}>
+                                <p style={{ display: "flex", alignItems: "center" }}>
+                                    <FaFileAlt style={{ marginRight: "8px", color: "#008080" }} />
+                                    Resume: {userData.resume ? userData.resume.name : "No resume uploaded"}
+                                </p>
+                            </div>
+                        </div>
                     </Card.Body>
                 </Card>
 
-                {/* Edit Form Card */}
-                {isEditing && (
-                    <Card className="profile-card" style={{
-                        borderRadius: "16px",
-                        maxWidth: "900px",
-                        margin: "0 auto",
-                        boxShadow: "0 4px 12px rgba(0,0,0,0.08)"
-                    }}>
-                        <Card.Body style={{ padding: "30px" }}>
-                            <h3 style={{ 
-                                fontSize: "24px", 
-                                fontWeight: "700", 
-                                color: "#1a1a1a",
-                                marginBottom: "25px"
-                            }}>
-                                Edit Profile Information
-                            </h3>
 
-                            <Form onSubmit={handleSubmit}>
-                                <Row>
-                                    <Col md={6}>
-                                        <Form.Group className="mb-4">
-                                            <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
-                                                <FaUser style={{ marginRight: "8px", color: "#008080" }} />
-                                                Full Name
-                                            </Form.Label>
-                                            <Form.Control
-                                                type="text"
-                                                name="name"
-                                                value={formData.name}
-                                                onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
-                                                    padding: "12px",
-                                                    borderRadius: "8px",
-                                                    border: "2px solid #e0e0e0"
-                                                }}
-                                            />
-                                        </Form.Group>
-                                    </Col>
-                                    <Col md={6}>
-                                        <Form.Group className="mb-4">
-                                            <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
-                                                <FaEnvelope style={{ marginRight: "8px", color: "#008080" }} />
-                                                Email Address
-                                            </Form.Label>
-                                            <Form.Control
-                                                type="email"
-                                                name="email"
-                                                value={formData.email}
-                                                onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
-                                                    padding: "12px",
-                                                    borderRadius: "8px",
-                                                    border: "2px solid #e0e0e0"
-                                                }}
-                                            />
-                                        </Form.Group>
-                                    </Col>
-                                </Row>
-
-                                <Row>
-                                    <Col md={6}>
-                                        <Form.Group className="mb-4">
-                                            <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
-                                                <FaBuilding style={{ marginRight: "8px", color: "#008080" }} />
-                                                Department
-                                            </Form.Label>
-                                            <Form.Control
-                                                type="text"
-                                                name="department"
-                                                value={formData.department}
-                                                onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
-                                                    padding: "12px",
-                                                    borderRadius: "8px",
-                                                    border: "2px solid #e0e0e0"
-                                                }}
-                                            />
-                                        </Form.Group>
-                                    </Col>
-                                    <Col md={6}>
-                                        <Form.Group className="mb-4">
-                                            <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
-                                                <FaLock style={{ marginRight: "8px", color: "#008080" }} />
-                                                Password
-                                            </Form.Label>
-                                            <Form.Control
-                                                type="password"
-                                                name="password"
-                                                value={formData.password}
-                                                onChange={handleChange}
-                                                required
-                                                style={{ 
-                                                    fontSize: "15px", 
-                                                    padding: "12px",
-                                                    borderRadius: "8px",
-                                                    border: "2px solid #e0e0e0"
-                                                }}
-                                            />
-                                        </Form.Group>
-                                    </Col>
-                                </Row>
-
-                                <Form.Group className="mb-4">
-                                    <Form.Label style={{ fontSize: "15px", fontWeight: "600", color: "#333" }}>
-                                        <FaFileAlt style={{ marginRight: "8px", color: "#008080" }} />
-                                        Resume (PDF only)
-                                    </Form.Label>
-                                    <Form.Control
-                                        type="file"
-                                        name="resume"
-                                        onChange={handleFileChange}
-                                        accept=".pdf"
-                                        style={{ 
-                                            fontSize: "15px", 
-                                            padding: "12px",
-                                            borderRadius: "8px",
-                                            border: "2px solid #e0e0e0"
-                                        }}
-                                    />
-                                    <Form.Text className="text-muted">
-                                        Upload your latest resume in PDF format
-                                    </Form.Text>
-                                </Form.Group>
-
-                                <div style={{ display: "flex", gap: "15px", marginTop: "30px" }}>
-                                    <Button
-                                        type="submit"
-                                        variant="primary"
-                                        style={{
-                                            fontSize: "16px",
-                                            padding: "12px 30px",
-                                            flex: 1,
-                                            background: "linear-gradient(135deg, #008080 0%, #006666 100%)",
-                                            border: "none",
-                                            borderRadius: "8px",
-                                            fontWeight: "600",
-                                            boxShadow: "0 4px 12px rgba(0,128,128,0.3)",
-                                            transition: "all 0.3s ease"
-                                        }}
-                                        onMouseEnter={(e) => {
-                                            e.currentTarget.style.transform = "translateY(-2px)";
-                                            e.currentTarget.style.boxShadow = "0 6px 16px rgba(0,128,128,0.4)";
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            e.currentTarget.style.transform = "translateY(0)";
-                                            e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,128,128,0.3)";
-                                        }}
-                                    >
-                                        Save Changes
-                                    </Button>
-                                    <Button
-                                        variant="outline-secondary"
-                                        onClick={() => setIsEditing(false)}
-                                        style={{
-                                            fontSize: "16px",
-                                            padding: "12px 30px",
-                                            borderRadius: "8px",
-                                            fontWeight: "600",
-                                            border: "2px solid #ddd"
-                                        }}
-                                    >
-                                        Cancel
-                                    </Button>
-                                </div>
-                            </Form>
-                        </Card.Body>
-                    </Card>
-                )}
             </Container>
         </>
     );

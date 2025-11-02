@@ -7,8 +7,14 @@ function SuperAdminImageTable() {
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
+    const token = localStorage.getItem("token");
     // Fetch from posts API with postType=photo to get engagement data
-    fetch("http://127.0.0.1:5000/api/posts?postType=photo")
+    fetch("http://127.0.0.1:5000/api/posts?postType=photo", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((response) => response.json())
       .then((data) => {
         const photoPosts = Array.isArray(data) ? data : [];
@@ -23,7 +29,8 @@ function SuperAdminImageTable() {
           shares: post.shares || 0,
           referenceId: post.referenceId,
           postedBy: post.postedBy,
-          postedDate: post.createdAt
+          postedDate: post.createdAt,
+          collegeId: post.collegeId
         }));
         setImages(mapped);
       })
@@ -36,7 +43,14 @@ function SuperAdminImageTable() {
 
   const handleDelete = (id) => {
     if (window.confirm("Are you sure you want to delete this photo post?")) {
-      fetch(`http://127.0.0.1:5000/api/posts/${id}`, { method: "DELETE" })
+      const token = localStorage.getItem("token");
+      fetch(`http://127.0.0.1:5000/api/posts/${id}`, { 
+        method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      })
         .then(() => {
           setImages(images.filter(img => img._id !== id));
           alert("Photo post deleted successfully");
@@ -78,6 +92,7 @@ function SuperAdminImageTable() {
           <tr>
             <th>Image</th>
             <th>Heading</th>
+            <th>College</th>
             <th>Description</th>
             <th>👍 Likes</th>
             <th>💬 Comments</th>
@@ -99,6 +114,7 @@ function SuperAdminImageTable() {
                   />
                 </td>
                 <td className="text-center">{image.heading || "N/A"}</td>
+                <td className="text-center">{image.collegeId?.name || 'N/A'}</td>
                 <td className="text-center">{image.description || "N/A"}</td>
                 <td className="text-center"><strong>{image.likes.length || 0}</strong></td>
                 <td className="text-center"><strong>{image.comments.length || 0}</strong></td>
@@ -117,7 +133,7 @@ function SuperAdminImageTable() {
             ))
           ) : (
             <tr>
-              <td colSpan="7" className="text-center text-danger">
+              <td colSpan="8" className="text-center text-danger">
                 No images found
               </td>
             </tr>

@@ -1,6 +1,7 @@
  import React, { useEffect, useState } from "react";
 import { Container, Card, Button, Modal, Form } from "react-bootstrap";
 import { FaThumbsUp, FaComment, FaShare, FaCamera, FaImage } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
 
 // Add custom styles
@@ -42,6 +43,7 @@ const customStyles = `
 `;
 
 function StudentsPhotoPost() {
+  const navigate = useNavigate();
   const [photos, setPhotos] = useState([]);
   const [photoFormData, setPhotoFormData] = useState({
     heading: "",
@@ -53,9 +55,20 @@ function StudentsPhotoPost() {
   const [selectedPhotoForComment, setSelectedPhotoForComment] = useState(null);
   const [commentText, setCommentText] = useState("");
 
+  // Add function to handle profile click
+  const handleProfileClick = (userId) => {
+    navigate(`/student/view-profile/${userId}`);
+  };
+
   useEffect(() => {
     // Load photo posts dynamically from backend
-    fetch("http://127.0.0.1:5000/api/posts?postType=photo")
+    const token = localStorage.getItem("token");
+    fetch("http://127.0.0.1:5000/api/posts?postType=photo&populate=postedBy", {
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    })
       .then((response) => response.json())
       .then((data) => {
         const posts = (Array.isArray(data) ? data : []).map((p) => ({
@@ -69,8 +82,9 @@ function StudentsPhotoPost() {
           shares: p.shares || 0,
           views: 0,
           postedBy: p.postedBy || 'User',
+          postedById: p.postedById || null,
           postedDate: new Date(p.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-          commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
+          commentsList: Array.isArray(p.comments) ? p.comments.map((c, idx) => ({ id: idx + 1, author: c.userId?.name || c.userId || 'User', text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) : [],
         }));
         setPhotos(posts);
       })
@@ -80,9 +94,13 @@ function StudentsPhotoPost() {
   const handleLike = async (photoId) => {
     const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/like`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId })
       });
       const data = await res.json();
@@ -105,23 +123,80 @@ function StudentsPhotoPost() {
   const handleSubmitComment = async (e) => {
     e.preventDefault();
     if (!commentText.trim() || !selectedPhotoForComment) return;
-    const userId = localStorage.getItem('userId') || localStorage.getItem('name') || 'guest';
+    const userId = localStorage.getItem('id') || localStorage.getItem('userId');
+    const userName = localStorage.getItem('name') || 'User';
+    if (!userId) {
+      alert('User ID not found. Please login again.');
+      return;
+    }
     try {
+      const token = localStorage.getItem("token");
       const res = await fetch(`http://127.0.0.1:5000/api/posts/${selectedPhotoForComment.id}/comment`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          'Content-Type': 'application/json' 
+        },
         body: JSON.stringify({ userId, text: commentText })
       });
+      
+      if (!res.ok) {
+        const errorData = await res.json();
+        alert('Error: ' + (errorData.error || 'Failed to add comment'));
+        return;
+      }
+      
       const comments = await res.json();
-      setPhotos(photos.map(photo => photo.id === selectedPhotoForComment.id ? { ...photo, comments: comments.length, commentsList: comments.map((c, idx) => ({ id: idx + 1, author: c.userId, text: c.text, timestamp: new Date(c.createdAt).toLocaleString() })) } : photo));
+      
+      // Update the photos list with new comments
+      const updatedPhotos = photos.map(photo => {
+        if (photo.id === selectedPhotoForComment.id) {
+          return {
+            ...photo,
+            comments: comments.length,
+            commentsList: comments.map((c, idx) => ({
+              id: idx + 1,
+                author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? 'User' : 'User'),
+              text: c.text,
+              timestamp: new Date(c.createdAt).toLocaleString()
+            }))
+          };
+        }
+        return photo;
+      });
+      
+      setPhotos(updatedPhotos);
+      
+      // Update the selected photo for immediate display in modal
+      setSelectedPhotoForComment(prev => ({
+        ...prev,
+        comments: comments.length,
+        commentsList: comments.map((c, idx) => ({
+          id: idx + 1,
+          author: (typeof c.userId === 'object' && c.userId?.name) ? c.userId.name : (typeof c.userId === 'string' ? 'User' : 'User'),
+          text: c.text,
+          timestamp: new Date(c.createdAt).toLocaleString()
+        }))
+      }));
+      
       setCommentText('');
       alert('Comment posted successfully!');
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      console.error(e);
+      alert('Failed to add comment');
+    }
   };
 
   const handleShare = async (photoId) => {
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/share`, { method: 'POST' });
+      const token = localStorage.getItem("token");
+      const res = await fetch(`http://127.0.0.1:5000/api/posts/${photoId}/share`, { 
+        method: 'POST',
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
       const data = await res.json();
       setPhotos(photos.map(p => p.id === photoId ? { ...p, shares: data.shares } : p));
       alert('Photo shared!');
@@ -232,7 +307,35 @@ function StudentsPhotoPost() {
                         <FaCamera />
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: "600", fontSize: "16px", color: "#333" }}>
+                        <div 
+                          style={{ 
+                            fontWeight: "600", 
+                            fontSize: "16px", 
+                            color: "#333",
+                            cursor: photo.postedById ? "pointer" : "default",
+                            textDecoration: "none"
+                          }}
+                          onClick={() => {
+                            if (photo.postedById) {
+                              const userId = typeof photo.postedById === 'object' ? photo.postedById._id : photo.postedById;
+                              if (userId) {
+                                handleProfileClick(userId);
+                              }
+                            }
+                          }}
+                          onMouseEnter={(e) => {
+                            if (photo.postedById) {
+                              e.currentTarget.style.color = "#008080";
+                              e.currentTarget.style.textDecoration = "underline";
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (photo.postedById) {
+                              e.currentTarget.style.color = "#333";
+                              e.currentTarget.style.textDecoration = "none";
+                            }
+                          }}
+                        >
                           {photo.postedBy || "Placement Team"}
                         </div>
                         <div style={{ fontSize: "13px", color: "#999" }}>

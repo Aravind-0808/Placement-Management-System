@@ -31,7 +31,7 @@ function NavBar() {
           className="text-white"
           style={{ fontSize: "1.5rem", fontWeight: "bold", letterSpacing: "1px" }}
         >
-          Placement Management
+          Alumni Management
         </div>
 
 
